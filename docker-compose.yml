@@ -1,0 +1,249 @@
+name: iard
+
+x-service: &service
+  restart: unless-stopped
+  mem_limit: 420m
+  depends_on:
+    postgres: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://localhost:$$PORT_SANTE/actuator/health || exit 1"]
+    interval: 10s
+    timeout: 5s
+    retries: 20
+    start_period: 40s
+
+x-environnement: &environnement
+  DB_HOTE: postgres
+  DB_PORT: "5432"
+  DB_MOT_DE_PASSE: ${DB_MOT_DE_PASSE:-iard}
+  KAFKA_SERVEURS: kafka:9092
+  # Partagé avec Kong : les services n'acceptent que les requêtes passées par lui
+  PASSERELLE_SECRET: ${PASSERELLE_SECRET:-passerelle-local}
+  # « logstash » avec le profil elk : SPRING_PROFILES_ACTIVE=logstash docker compose --profile elk up -d
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: iard
+      POSTGRES_PASSWORD: ${DB_MOT_DE_PASSE:-iard}
+    volumes:
+      - donnees-postgres:/var/lib/postgresql/data
+      - ./infra/postgres/creer-bases.sql:/docker-entrypoint-initdb.d/creer-bases.sql:ro
+    ports: ["127.0.0.1:5446:5432"]
+    healthcheck:
+      # Attend la dernière base créée, pas seulement le serveur temporaire d'initialisation
+      test: ["CMD-SHELL", "psql -h localhost -U iard -d keycloak -c 'select 1' || exit 1"]
+      interval: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.3.2
+    restart: unless-stopped
+    mem_limit: 640m
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNE://:9092,CONTROLEUR://:9093,HOTE://:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:9092,HOTE://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,CONTROLEUR:PLAINTEXT,HOTE:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLEUR
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    volumes: ["donnees-kafka:/var/lib/kafka/data"]
+    ports: ["127.0.0.1:29092:29092"]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
+      interval: 5s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    restart: unless-stopped
+    mem_limit: 800m
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: iard
+      KC_DB_PASSWORD: ${DB_MOT_DE_PASSE:-iard}
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: http://localhost:4210/auth
+      KC_HOSTNAME_ADMIN: http://localhost:8190/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_MOT_DE_PASSE:-admin}
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx384m
+    volumes:
+      - ./infra/keycloak/realm-iard.json:/opt/keycloak/data/import/realm-iard.json:ro
+      - ./infra/keycloak/theme/iard:/opt/keycloak/themes/iard:ro
+    ports: ["127.0.0.1:8190:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      retries: 30
+      start_period: 40s
+
+  souscription-service:
+    <<: *service
+    image: iard/souscription-service
+    build: { context: backend, args: { SERVICE: souscription-service } }
+    environment: { <<: *environnement, PORT_SANTE: "8085", CONTRAT_SERVICE_URL: "http://contrat-service:8081" }
+
+  contrat-service:
+    <<: *service
+    image: iard/contrat-service
+    build: { context: backend, args: { SERVICE: contrat-service } }
+    environment: { <<: *environnement, PORT_SANTE: "8081" }
+
+  sinistre-service:
+    <<: *service
+    image: iard/sinistre-service
+    build: { context: backend, args: { SERVICE: sinistre-service } }
+    environment: { <<: *environnement, PORT_SANTE: "8082" }
+
+  quittance-service:
+    <<: *service
+    image: iard/quittance-service
+    build: { context: backend, args: { SERVICE: quittance-service } }
+    environment: { <<: *environnement, PORT_SANTE: "8083" }
+
+  communication-service:
+    <<: *service
+    image: iard/communication-service
+    build: { context: backend, args: { SERVICE: communication-service } }
+    environment: { <<: *environnement, PORT_SANTE: "8084" }
+
+  frontend:
+    image: iard/frontend
+    build: { context: frontend }
+    restart: unless-stopped
+
+  # Passerelle API : seule entrée de l'application, règles dans infra/kong/kong.yml
+  kong:
+    image: kong:3.9
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      KONG_DATABASE: "off"
+      KONG_PLUGINS: bundled,keycloak-jwt
+      OIDC_EMETTEUR: http://localhost:4210/auth/realms/iard
+      PASSERELLE_SECRET: ${PASSERELLE_SECRET:-passerelle-local}
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_PORT_MAPS: "4210:8000"
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_ADMIN_GUI_LISTEN: 0.0.0.0:8002
+      KONG_ADMIN_GUI_URL: http://localhost:8102
+      KONG_ADMIN_GUI_API_URL: http://localhost:8101
+      KONG_NGINX_WORKER_PROCESSES: "1"
+      # Suit rapidement un service recréé avec une nouvelle adresse
+      KONG_DNS_VALID_TTL: "10"
+      # Les jetons Keycloak font grossir les en-têtes
+      KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 16k
+      KONG_NGINX_PROXY_PROXY_BUFFERS: 8 16k
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+    volumes:
+      - ./infra/kong/kong.yml:/kong/kong.yml:ro
+      - ./infra/kong/plugins/keycloak-jwt:/usr/local/share/lua/5.1/kong/plugins/keycloak-jwt:ro
+    ports:
+      - "127.0.0.1:4210:8000"
+      # Administration, sur ce poste uniquement : API (8101) et interface Kong Manager (8102)
+      - "127.0.0.1:8101:8001"
+      - "127.0.0.1:8102:8002"
+    depends_on:
+      frontend: { condition: service_started }
+      keycloak: { condition: service_healthy }
+      souscription-service: { condition: service_healthy }
+      contrat-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Consultation des topics, messages et consommateurs Kafka (lecture seule)
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      JAVA_OPTS: -Xms128m -Xmx256m
+      KAFKA_CLUSTERS_0_NAME: iard
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_READONLY: "true"
+      # Le titre des notifications contient le code de signature : il est masqué
+      KAFKA_CLUSTERS_0_MASKING_0_TYPE: MASK
+      KAFKA_CLUSTERS_0_MASKING_0_FIELDS_0: titre
+      KAFKA_CLUSTERS_0_MASKING_0_TOPICVALUESPATTERN: iard\.notifications.*
+    ports: ["127.0.0.1:8091:8080"]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  # ---------- Profil « elk » : supervision des logs (prévoir 2,5 Go de mémoire) ----------
+  elasticsearch:
+    profiles: [elk]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: ["donnees-elastic:/usr/share/elasticsearch/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      retries: 30
+
+  logstash:
+    profiles: [elk]
+    image: docker.elastic.co/logstash/logstash:8.19.0
+    environment:
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      XPACK_MONITORING_ENABLED: "false"
+    volumes: ["./infra/logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+
+  kibana:
+    profiles: [elk]
+    image: docker.elastic.co/kibana/kibana:8.19.0
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      I18N_LOCALE: fr-FR
+    ports: ["127.0.0.1:5611:5601"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+
+  kibana-initialisation:
+    profiles: [elk]
+    image: curlimages/curl:8.15.0
+    volumes: ["./infra/kibana/initialiser.sh:/initialiser.sh:ro"]
+    command: ["sh", "/initialiser.sh"]
+    depends_on: [kibana]
+
+  # ---------- Profil « qualite » : analyse SonarQube locale (prévoir 2 Go de mémoire) ----------
+  sonarqube:
+    profiles: [qualite]
+    image: sonarqube:26.12.0.136340-community
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes: ["donnees-sonar:/opt/sonarqube/data"]
+    ports: ["127.0.0.1:9010:9000"]
+
+volumes:
+  donnees-postgres:
+  donnees-kafka:
+  donnees-elastic:
+  donnees-sonar:
