@@ -1,0 +1,76 @@
+# Passerelle API : même configuration que Docker Compose (infra/kong)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: kong }
+  template:
+    metadata:
+      labels: { app: kong }
+    spec:
+      automountServiceAccountToken: false
+      # Sinon Kubernetes crée des variables KONG_* que Kong prendrait pour ses propres réglages
+      enableServiceLinks: false
+      containers:
+        - name: kong
+          image: kong:3.9
+          ports:
+            - containerPort: 8000
+          env:
+            - { name: KONG_DATABASE, value: "off" }
+            - { name: KONG_DECLARATIVE_CONFIG, value: /kong/kong.yml }
+            - { name: KONG_PLUGINS, value: "bundled,keycloak-jwt" }
+            - { name: KONG_PROXY_LISTEN, value: "0.0.0.0:8000" }
+            - { name: KONG_ADMIN_LISTEN, value: "off" }
+            - { name: KONG_STATUS_LISTEN, value: "0.0.0.0:8100" }
+            - { name: KONG_NGINX_WORKER_PROCESSES, value: "1" }
+            - { name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE, value: 16k }
+            - { name: KONG_NGINX_PROXY_PROXY_BUFFERS, value: "8 16k" }
+            - name: OIDC_EMETTEUR
+              valueFrom: { configMapKeyRef: { name: iard-config, key: OIDC_EMETTEUR } }
+            - name: PASSERELLE_SECRET
+              valueFrom: { secretKeyRef: { name: iard-secrets, key: PASSERELLE_SECRET } }
+          volumeMounts:
+            - { name: configuration, mountPath: /kong }
+            - { name: plugin, mountPath: /usr/local/share/lua/5.1/kong/plugins/keycloak-jwt }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /status/ready, port: 8100 }
+      volumes:
+        - name: configuration
+          configMap: { name: kong-configuration }
+        - name: plugin
+          configMap: { name: kong-plugin-keycloak-jwt }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong
+spec:
+  selector: { app: kong }
+  ports:
+    - port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: iard
+spec:
+  rules:
+    - host: iard.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: kong, port: { number: 8000 } }

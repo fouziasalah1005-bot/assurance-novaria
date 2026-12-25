@@ -1,0 +1,135 @@
+# Dépendances à une instance, pour un cluster de développement uniquement.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_USER, value: iard }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: iard-secrets, key: DB_MOT_DE_PASSE } }
+          volumeMounts:
+            - { name: donnees, mountPath: /var/lib/postgresql/data }
+            - { name: bases, mountPath: /docker-entrypoint-initdb.d }
+          readinessProbe:
+            exec: { command: [psql, -h, localhost, -U, iard, -d, keycloak, -c, "select 1"] }
+      volumes:
+        - name: donnees
+          persistentVolumeClaim: { claimName: postgres }
+        - name: bases
+          configMap: { name: postgres-bases }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka
+spec:
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: kafka }
+  template:
+    metadata:
+      labels: { app: kafka }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: kafka
+          image: apache/kafka:4.3.2
+          env:
+            - { name: KAFKA_NODE_ID, value: "1" }
+            - { name: KAFKA_PROCESS_ROLES, value: "broker,controller" }
+            - { name: KAFKA_LISTENERS, value: "INTERNE://:9092,CONTROLEUR://:9093" }
+            - { name: KAFKA_ADVERTISED_LISTENERS, value: "INTERNE://kafka:9092" }
+            - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "INTERNE:PLAINTEXT,CONTROLEUR:PLAINTEXT" }
+            - { name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLEUR }
+            - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: INTERNE }
+            - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093" }
+            - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx384m" }
+          readinessProbe:
+            tcpSocket: { port: 9092 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+spec:
+  selector: { app: kafka }
+  ports: [{ port: 9092 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+spec:
+  selector:
+    matchLabels: { app: keycloak }
+  template:
+    metadata:
+      labels: { app: keycloak }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.2
+          args: [start-dev, --import-realm]
+          env:
+            - { name: KC_DB, value: postgres }
+            - { name: KC_DB_URL, value: "jdbc:postgresql://postgres:5432/keycloak" }
+            - { name: KC_DB_USERNAME, value: iard }
+            - name: KC_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: iard-secrets, key: DB_MOT_DE_PASSE } }
+            - { name: KC_HTTP_RELATIVE_PATH, value: /auth }
+            - { name: KC_HOSTNAME, value: "http://iard.localhost/auth" }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+          volumeMounts:
+            - { name: realm, mountPath: /opt/keycloak/data/import }
+            - { name: theme, mountPath: /opt/keycloak/themes/iard/login }
+          readinessProbe:
+            httpGet: { path: /auth/health/ready, port: 9000 }
+            periodSeconds: 10
+            failureThreshold: 30
+      volumes:
+        - name: realm
+          configMap: { name: keycloak-realm }
+        - name: theme
+          configMap:
+            name: keycloak-theme
+            items:
+              - { key: theme.properties, path: theme.properties }
+              - { key: iard.css, path: resources/css/iard.css }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector: { app: keycloak }
+  ports: [{ port: 8080 }]

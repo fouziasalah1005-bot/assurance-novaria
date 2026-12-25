@@ -1,0 +1,39 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: iard
+resources:
+  - namespace.yaml
+  - ../../base
+  - dependances.yaml
+# Les fichiers viennent de infra/ : lancer avec --load-restrictor LoadRestrictionsNone (voir README)
+configMapGenerator:
+  - name: postgres-bases
+    files: [../../../infra/postgres/creer-bases.sql]
+  - name: keycloak-realm
+    files: [../../../infra/keycloak/realm-iard.json]
+  - name: keycloak-theme
+    files:
+      - ../../../infra/keycloak/theme/iard/login/theme.properties
+      - ../../../infra/keycloak/theme/iard/login/resources/css/iard.css
+  - name: iard-config
+    behavior: merge
+    literals: [DEMO_DONNEES=true]
+# Fichier non versionné, à créer à partir de secrets.env.exemple
+secretGenerator:
+  - name: iard-secrets
+    envs: [secrets.env]
+patches:
+  # Une seule instance par service et des images locales, pour ménager un poste de développement
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+  - target: { kind: Deployment, name: "(souscription|contrat|sinistre|quittance|communication)-service|frontend|kong" }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent

@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Les 5 micro-services, le front et la passerelle Kong. PostgreSQL, Kafka et Keycloak sont supposés fournis (managés en production) ;
+# l'overlay « local » les déploie pour un cluster de développement.
+resources:
+  - souscription-service.yaml
+  - contrat-service.yaml
+  - sinistre-service.yaml
+  - quittance-service.yaml
+  - communication-service.yaml
+  - frontend.yaml
+  - kong.yaml
+# Les fichiers de Kong viennent de infra/ : --load-restrictor LoadRestrictionsNone est nécessaire
+configMapGenerator:
+  - name: kong-configuration
+    files: [../../infra/kong/kong.yml]
+  - name: kong-plugin-keycloak-jwt
+    files:
+      - ../../infra/kong/plugins/keycloak-jwt/handler.lua
+      - ../../infra/kong/plugins/keycloak-jwt/schema.lua
+  - name: iard-config
+    literals:
+      - DB_HOTE=postgres
+      - DB_PORT=5432
+      - KAFKA_SERVEURS=kafka:9092
+      - CONTRAT_SERVICE_URL=http://contrat-service:8081
+      - OIDC_EMETTEUR=http://iard.localhost/auth/realms/iard
+      - DEMO_DONNEES=false
+labels:
+  - pairs: { app.kubernetes.io/part-of: iard }
