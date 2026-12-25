@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: contrat-service
+  config:
+    import: classpath:commun.yml
+server:
+  port: 8081
+iard:
+  base: contrat
+  api:
+    chemin: contrats
+    titre: API Contrats
+    description: Création du contrat à la souscription, signature électronique et vie du contrat.
