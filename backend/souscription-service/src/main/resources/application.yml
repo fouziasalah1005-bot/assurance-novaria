@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: souscription-service
+  config:
+    import: classpath:commun.yml
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 5s
+server:
+  port: 8085
+iard:
+  base: souscription
+  api:
+    chemin: souscriptions
+    titre: API Souscriptions
+    description: Formules, tarification, devis et souscription.
+  contrat-service:
+    url: ${CONTRAT_SERVICE_URL:http://localhost:8081}

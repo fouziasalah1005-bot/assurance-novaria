@@ -1,0 +1,6 @@
+package fr.novaria.iard.souscription.enums;
+
+public enum Garantie {
+    RESPONSABILITE_CIVILE, BRIS_DE_GLACE, VOL, INCENDIE, DOMMAGES_TOUS_ACCIDENTS, DEGAT_DES_EAUX,
+    CATASTROPHE_NATURELLE, ASSISTANCE
+}
