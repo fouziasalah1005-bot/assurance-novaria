@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: communication-service
+  config:
+    import: classpath:commun.yml
+server:
+  port: 8084
+iard:
+  base: communication
+  api:
+    chemin: communication
+    titre: API Communication
+    description: Notifications, journal des évènements Kafka et chatbot.
