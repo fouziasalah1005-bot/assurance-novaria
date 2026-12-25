@@ -1,0 +1,52 @@
+# Configuration partagée par tous les micro-services (importée par chaque application.yml)
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOTE:localhost}:${DB_PORT:5446}/${iard.base}
+    username: ${DB_UTILISATEUR:iard}
+    password: ${DB_MOT_DE_PASSE:iard}
+    hikari:
+      maximum-pool-size: 6
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVEURS:localhost:29092}
+    consumer:
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    problemdetails:
+      enabled: true
+server:
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+springdoc:
+  api-docs:
+    path: /api/${iard.api.chemin}/docs/openapi
+  swagger-ui:
+    path: /api/${iard.api.chemin}/docs/ui
+  override-with-generic-response: false
+iard:
+  demo: ${DEMO_DONNEES:true}
+  passerelle:
+    # Prouve qu'une requête vient de Kong. Sans valeur par défaut : le service refuse de démarrer sans lui
+    secret: ${PASSERELLE_SECRET}
