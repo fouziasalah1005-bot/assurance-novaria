@@ -29,7 +29,8 @@ public class ChatbotService {
             Map.entry("INDEMNISE", "indemnisé"), Map.entry("EMISE", "à payer"),
             Map.entry("MISE_EN_DEMEURE", "impayée, mise en demeure envoyée"),
             Map.entry("GARANTIES_SUSPENDUES", "impayée, garanties suspendues"),
-            Map.entry("RESILIATION", "impayée, contrat résilié"), Map.entry("PAYEE", "payée"));
+            Map.entry("RESILIATION", "impayée, contrat résilié"), Map.entry("PAYEE", "payée"),
+            Map.entry("ANNULEE", "annulée"));
 
     private final AnalyseurIntention analyseur;
     private final DossierRepository dossiers;
