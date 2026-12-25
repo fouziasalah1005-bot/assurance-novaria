@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: quittance-service
+  config:
+    import: classpath:commun.yml
+server:
+  port: 8083
+iard:
+  base: quittance
+  api:
+    chemin: quittances
+    titre: API Quittances
+    description: Appels de cotisation, paiements, relances et traitements Spring Batch.
+  traitements:
+    # Génération des quittances du mois suivant, le 20 de chaque mois à 2 h
+    cron-generation: "0 0 2 20 * *"
+    # Relances des impayés, chaque nuit à 3 h
+    cron-relances: "0 0 3 * * *"
+    # Sans aucun lot validé pendant ce délai, une exécution est considérée comme interrompue
+    delai-inactivite: 2m
+---
+spring:
+  batch:
+    jdbc:
+      initialize-schema: always
+    job:
+      enabled: false
