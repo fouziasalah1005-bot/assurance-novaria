@@ -1,0 +1,150 @@
+# Configuration déclarative de Kong (sans base de données).
+# Kong est la seule entrée de l'application : http://localhost:4210
+# Après une modification : docker compose restart kong
+#
+# Pour chaque appel /api, dans l'ordre :
+#   1. cors           origines autorisées
+#   2. keycloak-jwt   jeton vérifié, puis X-User-Id et X-User-Role ajoutés vers le service
+#   3. rate-limiting  nombre d'appels par utilisateur
+#   4. routage        le chemin désigne le service
+_format_version: "3.0"
+
+services:
+  - name: souscription-service
+    url: http://souscription-service:8085
+    tags: [api]
+    plugins: &protection-api
+      - name: cors
+        config:
+          origins: ["http://localhost:4210", "http://localhost:4200", "http://iard.localhost"]
+          methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+          headers: [Authorization, Content-Type, X-Correlation-Id]
+          exposed_headers: [X-Correlation-Id, RateLimit-Remaining, Retry-After]
+          credentials: false
+          max_age: 3600
+      # Par utilisateur connecté et par service (par adresse pour la documentation), puis réponse 429
+      - name: rate-limiting
+        config: { second: 20, minute: 300, policy: local, limit_by: credential }
+      - name: request-size-limiting
+        config: { allowed_payload_size: 1 }
+    routes:
+      - name: souscriptions
+        paths: ["~/api/(souscriptions|devis)(/|$)"]
+        strip_path: false
+        preserve_host: true
+        plugins: &jeton-keycloak
+          - name: keycloak-jwt
+            config:
+              emetteur: "{vault://env/oidc-emetteur}"
+              cles_url: http://keycloak:8080/auth/realms/iard/protocol/openid-connect/certs
+              clients: [iard-web]
+              roles: [assure, gestionnaire]
+              secret_passerelle: "{vault://env/passerelle-secret}"
+      # Documentation publique : même service, sans jeton
+      - name: souscriptions-docs
+        paths: ["~/api/souscriptions/docs(/|$)"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+
+  - name: contrat-service
+    url: http://contrat-service:8081
+    tags: [api]
+    plugins: *protection-api
+    routes:
+      - name: contrats
+        paths: ["~/api/contrats(/|$)"]
+        strip_path: false
+        preserve_host: true
+        plugins: *jeton-keycloak
+      - name: contrats-docs
+        paths: ["~/api/contrats/docs(/|$)"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+
+  - name: sinistre-service
+    url: http://sinistre-service:8082
+    tags: [api]
+    plugins: *protection-api
+    routes:
+      - name: sinistres
+        paths: ["~/api/sinistres(/|$)"]
+        strip_path: false
+        preserve_host: true
+        plugins: *jeton-keycloak
+      - name: sinistres-docs
+        paths: ["~/api/sinistres/docs(/|$)"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+
+  - name: quittance-service
+    url: http://quittance-service:8083
+    tags: [api]
+    plugins: *protection-api
+    routes:
+      - name: quittances
+        paths: ["~/api/quittances(/|$)"]
+        strip_path: false
+        preserve_host: true
+        plugins: *jeton-keycloak
+      - name: quittances-docs
+        paths: ["~/api/quittances/docs(/|$)"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+
+  - name: communication-service
+    url: http://communication-service:8084
+    tags: [api]
+    plugins: *protection-api
+    routes:
+      - name: communication
+        paths: ["~/api/communication(/|$)"]
+        strip_path: false
+        preserve_host: true
+        plugins: *jeton-keycloak
+      - name: communication-docs
+        paths: ["~/api/communication/docs(/|$)"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+
+  # État de santé public, affiché dans la page Use Case
+  - name: etat-souscription
+    url: http://souscription-service:8085/actuator/health
+    routes: [{ name: etat-souscription, paths: ["~/etat/souscription$"] }]
+  - name: etat-contrat
+    url: http://contrat-service:8081/actuator/health
+    routes: [{ name: etat-contrat, paths: ["~/etat/contrat$"] }]
+  - name: etat-sinistre
+    url: http://sinistre-service:8082/actuator/health
+    routes: [{ name: etat-sinistre, paths: ["~/etat/sinistre$"] }]
+  - name: etat-quittance
+    url: http://quittance-service:8083/actuator/health
+    routes: [{ name: etat-quittance, paths: ["~/etat/quittance$"] }]
+  - name: etat-communication
+    url: http://communication-service:8084/actuator/health
+    routes: [{ name: etat-communication, paths: ["~/etat/communication$"] }]
+
+  # Seuls le realm et ses ressources sont exposés : la console d'administration ne l'est pas
+  - name: keycloak
+    url: http://keycloak:8080
+    routes:
+      - name: authentification
+        paths: ["~/auth/(realms|resources)/"]
+        strip_path: false
+        preserve_host: true
+
+  - name: application-angular
+    url: http://frontend:8080
+    routes:
+      - name: application
+        paths: ["/"]
+        preserve_host: true
+
+plugins:
+  # Identifiant repris dans les logs et les évènements Kafka : une requête se suit de bout en bout
+  - name: correlation-id
+    config: { header_name: X-Correlation-Id, generator: uuid, echo_downstream: true }
