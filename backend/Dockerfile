@@ -9,6 +9,7 @@ COPY contrat-service contrat-service
 COPY sinistre-service sinistre-service
 COPY quittance-service quittance-service
 COPY communication-service communication-service
+COPY couverture couverture
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -T 1C package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine AS extraction

@@ -239,8 +239,20 @@ services:
     image: sonarqube:26.12.0.136340-community
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_WEB_JAVAOPTS: -Xmx320m
+      SONAR_CE_JAVAOPTS: -Xmx384m
+      SONAR_SEARCH_JAVAOPTS: -Xms384m -Xmx384m
+    mem_limit: 1700m
     volumes: ["donnees-sonar:/opt/sonarqube/data"]
     ports: ["127.0.0.1:9010:9000"]
+
+  # Rapport JaCoCo produit par ./mvnw verify, ou téléchargé depuis la CI
+  couverture:
+    profiles: [qualite]
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    volumes: ["./backend/couverture/target/site/jacoco-aggregate:/usr/share/nginx/html:ro"]
+    ports: ["127.0.0.1:9011:8080"]
+    mem_limit: 64m
 
 volumes:
   donnees-postgres:

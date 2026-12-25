@@ -128,6 +128,10 @@ SPRING_PROFILES_ACTIVE=logstash docker compose --profile elk up -d
 **SonarQube** sur http://localhost:9010 : `docker compose --profile qualite up -d sonarqube`, créer un jeton, puis dans `backend` :
 `./mvnw verify sonar:sonar -Dsonar.host.url=http://localhost:9010 -Dsonar.token=<jeton>`
 
+**JaCoCo** : `./mvnw verify` réunit la couverture de tous les services dans `backend/couverture/target/site/jacoco-aggregate`. `docker compose --profile qualite up -d couverture` l'affiche sur http://localhost:9011. La CI joint le même rapport à chaque exécution (`rapport-jacoco`).
+
+**Gitleaks** : la CI cherche des secrets dans tout l'historique Git. Une fuite bloque les images et le déploiement.
+
 **Kubernetes** : vérifier d'abord le cluster ciblé avec `kubectl config current-context`.
 
 ```bash

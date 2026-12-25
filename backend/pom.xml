@@ -22,6 +22,7 @@
         <module>sinistre-service</module>
         <module>quittance-service</module>
         <module>communication-service</module>
+        <module>couverture</module>
     </modules>
 
     <properties>
@@ -35,6 +36,7 @@
         <sonar.projectName>IARD - Souscription et gestion</sonar.projectName>
         <sonar.exclusions>**/demo/**</sonar.exclusions>
         <sonar.coverage.exclusions>**/*Application.java,**/config/**,**/demo/**</sonar.coverage.exclusions>
+        <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/couverture/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <sonar.qualitygate.wait>true</sonar.qualitygate.wait>
     </properties>
 
