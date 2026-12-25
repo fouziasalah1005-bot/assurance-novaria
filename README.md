@@ -1,0 +1,140 @@
+# Novaria Assurances : souscription et gestion de contrats IARD
+
+Application de démonstration. L'assureur, les assurés et les tarifs sont fictifs.
+
+## Démarrer
+
+Seul Docker est nécessaire (environ 3,5 Go de mémoire libre).
+
+```bash
+docker compose up -d --build
+```
+
+Ouvrir ensuite http://localhost:4210. Mot de passe de tous les comptes : `demo`.
+
+| Compte | Rôle | À voir |
+|---|---|---|
+| `claire` | Assurée | Simulation, devis, souscription, signature, déclaration de sinistre |
+| `karim` | Assuré | Échéance impayée, sinistre non garanti |
+| `sophie` | Gestionnaire | Pilotage, instruction, Spring Batch |
+
+L'onglet **Use Case** déplie dans le menu une fiche par ligne du CV : le besoin métier, la réponse technique, puis un ou deux exemples.
+
+Repartir de zéro (efface les données de démonstration) : `docker compose down -v`.
+
+## Architecture
+
+```
+Navigateur > Kong (API Gateway, :4210) > frontend (Angular, servi par Nginx)
+                                       > souscription-service   > base souscription
+                                       > contrat-service        > base contrat
+                                       > sinistre-service       > base sinistre
+                                       > quittance-service      > base quittance
+                                       > communication-service  > base communication
+                                       > Keycloak (/auth)
+souscription-service crée le contrat par un appel REST à contrat-service.
+Les autres échanges passent par Kafka : iard.contrats, iard.sinistres, iard.quittances, iard.notifications
+```
+
+| Service | Responsabilité | API |
+|---|---|---|
+| `souscription-service` | Formules, tarification, devis, contrôle de la souscription | `/api/souscriptions`, `/api/devis` |
+| `contrat-service` | Création du contrat, signature, renonciation, suspension, résiliation | `/api/contrats` |
+| `sinistre-service` | Déclaration, instruction, indemnisation | `/api/sinistres` |
+| `quittance-service` | Quittancement (Spring Batch), paiements, impayés | `/api/quittances` |
+| `communication-service` | Notifications, chatbot, journal des évènements | `/api/communication` |
+
+Du devis au contrat : quand l'assuré valide son devis, souscription-service appelle `POST /interne/contrats` sur contrat-service, qui crée le contrat à signer et envoie le code. Kong n'expose pas cette adresse. En cas de panne, l'assuré reçoit une erreur 503 et son devis reste valable.
+
+- `backend/commun` : sécurité, gestion des exceptions, outbox transactionnel, configuration Kafka.
+- `infra/` : routes Kong, bases, realm et thème Keycloak, Logstash, Kibana.
+- `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` : chaîne CI/CD.
+
+### Sécurité d'un appel /api
+
+| Étape | Où | Contrôle |
+|---|---|---|
+| 1. CORS | Kong | Origines autorisées |
+| 2. Jeton | Kong, plugin `keycloak-jwt` | Signature RS256 avec les clés de Keycloak, émetteur, client, expiration ; sinon 401 |
+| 3. Rate limiting | Kong | 20 appels par seconde et 300 par minute, par utilisateur et par service ; sinon 429 |
+| 4. Routage | Kong | Le chemin désigne le service (`/api/sinistres` > sinistre-service) |
+| 5. Identité | Spring, `PasserelleAuthenticationFilter` | `X-User-Id` et `X-User-Role` deviennent un objet `Authentication` |
+| 6. Droits | Spring, `SecuriteConfiguration`, `@PreAuthorize` et services | Rôle, propriétaire du dossier |
+
+Kong efface les en-têtes `X-User-*` envoyés par un client. Les services n'acceptent ces en-têtes qu'avec le secret `PASSERELLE_SECRET`, partagé avec Kong :
+le changer hors d'un poste de développement. Pour lancer un service hors de Docker, définir cette variable (`passerelle-local` par défaut dans Docker Compose).
+
+### Couches de chaque service
+
+`controller` > `service` > `repository` > base
+
+| Paquet | Contenu |
+|---|---|
+| `controller` | Appels HTTP uniquement : reçoit et renvoie des DTO |
+| `service` | Toute la logique métier et les transactions |
+| `repository` | Toutes les requêtes : JPA, et JDBC pour les insertions par lots |
+| `entity`, `enums` | Tables et listes de valeurs |
+| `dto`, `mapper` | Objets échangés, et conversion entité / DTO / évènement |
+| `exception` | Exceptions métier, traduites en HTTP par `GlobalExceptionHandler` (`@RestControllerAdvice`, dans `commun`) |
+| `kafka`, `scheduler` | Points d'entrée asynchrones et planifiés, qui appellent un service |
+| `batch` | quittance-service : `config`, `reader`, `processor`, `writer`, `tasklet`, `listener` |
+
+## Règles métier
+
+| Domaine | Règle |
+|---|---|
+| Tarif auto | Surprime novice +100 %, +50 %, +25 % ; refus si malus > 1,50 ou 3 sinistres responsables |
+| Devis | Valable 30 jours, utilisable une seule fois |
+| Signature | Code à 6 chiffres, 10 minutes, 3 essais |
+| Fin de contrat | Renonciation 14 jours ; résiliation après 1 an, effet 1 mois plus tard |
+| Sinistre | Déclaration sous 2 jours ouvrés (vol) ou 5 ; indemnité = dommages - vétusté - franchise |
+| Impayé | Mise en demeure à J+10, suspension 30 jours après, résiliation 10 jours après. Après paiement, garanties rétablies le lendemain, jamais pour le passé |
+
+Simplifications : signature, SMS et paiement sont simulés ; les jours fériés ne sont pas exclus des délais.
+
+## Développer
+
+```bash
+cd backend && ./mvnw verify          # tests unitaires et d'intégration (Docker requis)
+cd frontend && npm ci && npm test    # tests Angular
+cd frontend && npm start             # http://localhost:4200, relié à l'application lancée par Docker
+```
+
+Documentation Swagger : http://localhost:4210/api/contrats/docs/ui (remplacer `contrats` par `souscriptions`, `sinistres`, `quittances` ou `communication`).
+
+### Outils d'administration (ce poste uniquement)
+
+| Outil | Adresse | Accès |
+|---|---|---|
+| Kafka UI, lecture seule | http://localhost:8091 | sans connexion |
+| Kong Manager | http://localhost:8102 (API : http://localhost:8101) | sans connexion |
+| Keycloak, realm `iard` | http://localhost:8190/auth/admin/master/console/#/iard | `admin` / `admin` |
+
+Suivre un sinistre dans Kafka UI : topic `iard.sinistres`, onglet Messages, clé = identifiant du sinistre.
+sinistre-service publie `SINISTRE_DECLARE`, communication-service le consomme et notifie l'assuré et les gestionnaires.
+Chaque décision du gestionnaire passe par l'API REST, puis sinistre-service publie un nouvel évènement (`SINISTRE_EN_INSTRUCTION`, `SINISTRE_ACCEPTE`...).
+
+Routes et limites de Kong : `infra/kong/kong.yml`, puis `docker compose restart kong`.
+
+## Options
+
+**Logs dans Kibana** (2,5 Go de mémoire en plus), puis http://localhost:5611, vue « Logs IARD » :
+
+```bash
+SPRING_PROFILES_ACTIVE=logstash docker compose --profile elk up -d
+# PowerShell : $env:SPRING_PROFILES_ACTIVE='logstash'; docker compose --profile elk up -d
+```
+
+**SonarQube** sur http://localhost:9010 : `docker compose --profile qualite up -d sonarqube`, créer un jeton, puis dans `backend` :
+`./mvnw verify sonar:sonar -Dsonar.host.url=http://localhost:9010 -Dsonar.token=<jeton>`
+
+**Kubernetes** : vérifier d'abord le cluster ciblé avec `kubectl config current-context`.
+
+```bash
+cp k8s/overlays/local/secrets.env.exemple k8s/overlays/local/secrets.env   # puis changer le mot de passe
+kubectl kustomize k8s/overlays/local --load-restrictor LoadRestrictionsNone | kubectl apply -f -
+```
+
+L'overlay local suppose un contrôleur Ingress et les images `iard/*` présentes sur le cluster ; l'adresse est http://iard.localhost.
+
+**GitHub Actions** : secrets `SONAR_TOKEN` et `SONAR_HOST_URL` pour l'analyse ; variable `DEPLOIEMENT_ACTIF=true` et secret `KUBE_CONFIG` pour le déploiement. Le namespace `iard` et le secret `iard-secrets` doivent exister sur le cluster.
