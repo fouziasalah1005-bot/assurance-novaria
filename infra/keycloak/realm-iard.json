@@ -1,0 +1,54 @@
+{
+  "realm": "iard",
+  "displayName": "Novaria Assurances",
+  "enabled": true,
+  "sslRequired": "external",
+  "loginTheme": "iard",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "assure", "description": "Client : ses contrats, sinistres et paiements" },
+      { "name": "gestionnaire", "description": "Collaborateur : pilotage de tout le portefeuille" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "iard-web",
+      "name": "Espace Novaria",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:4210/*", "http://localhost:4200/*", "http://iard.localhost/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "username": "claire", "firstName": "Claire", "lastName": "Martin", "email": "claire.martin@example.com",
+      "enabled": true, "emailVerified": true, "realmRoles": ["assure"],
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "username": "karim", "firstName": "Karim", "lastName": "Haddad", "email": "karim.haddad@example.com",
+      "enabled": true, "emailVerified": true, "realmRoles": ["assure"],
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "username": "sophie", "firstName": "Sophie", "lastName": "Renard", "email": "sophie.renard@example.com",
+      "enabled": true, "emailVerified": true, "realmRoles": ["gestionnaire"],
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    }
+  ]
+}

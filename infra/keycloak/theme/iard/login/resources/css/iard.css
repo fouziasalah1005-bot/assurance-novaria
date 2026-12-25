@@ -1,0 +1,17 @@
+/* Reprend les couleurs de l'application (voir frontend/src/styles.css) */
+:root {
+  --pf-v5-global--primary-color--100: #17594a;
+  --pf-v5-global--primary-color--200: #0e3f34;
+  --pf-v5-global--link--Color: #17594a;
+  --pf-v5-global--link--Color--hover: #0e3f34;
+}
+.login-pf body, body#keycloak-bg { background: #0e3f34 none; }
+.pf-v5-c-login__main { border-radius: 14px; border-top: 0 !important; overflow: hidden; }
+#kc-header-wrapper { color: #fff; text-transform: none; letter-spacing: -0.01em; font-weight: 700; }
+.pf-v5-c-login__main-header { border-top: 0; }
+.pf-v5-c-button.pf-m-primary { border-radius: 8px; padding-block: 12px; background: #17594a; }
+.pf-v5-c-button.pf-m-primary:hover { background: #0e3f34; }
+/* Boutons Enregistrer et Annuler : même taille, bien séparés */
+.pf-v5-c-button.pf-m-secondary { border-radius: 8px; padding-block: 12px; }
+.pf-v5-c-form__actions { gap: 12px; align-items: center; }
+#kc-form-buttons, .kc-form-buttons { display: flex; gap: 12px; align-items: center; }
