@@ -11,6 +11,10 @@ import com.jayway.jsonpath.JsonPath;
 import fr.novaria.iard.commun.entity.MessageSortant;
 import fr.novaria.iard.commun.repository.MessageSortantRepository;
 import fr.novaria.iard.commun.securite.PasserelleAuthenticationFilter;
+import fr.novaria.iard.contrat.entity.Contrat;
+import fr.novaria.iard.contrat.enums.StatutContrat;
+import fr.novaria.iard.contrat.repository.ContratRepository;
+import fr.novaria.iard.contrat.service.ContratService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -47,6 +51,10 @@ class ContratIT {
     private String secret;
     @Autowired
     private MessageSortantRepository outbox;
+    @Autowired
+    private ContratRepository contrats;
+    @Autowired
+    private ContratService service;
 
     @Test
     @DisplayName("De la création du contrat à sa signature, avec publication de l'évènement CONTRAT_SOUSCRIT")
@@ -92,6 +100,41 @@ class ContratIT {
         mvc.perform(get("/api/contrats").with(role("sans-role", ""))).andExpect(status().isForbidden());
         mvc.perform(get("/api/contrats/indicateurs").with(assure("claire"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE"))).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Recherche, indicateurs, nouveau code puis clôture automatique à la date de fin")
+    void vieDuContrat() throws Exception {
+        String demande = """
+                {"devisId":"%s","produit":"AUTO","formule":"TIERS","libelleFormule":"Au tiers",
+                 "garanties":["RESPONSABILITE_CIVILE"],"franchise":300,"fractionnement":"ANNUEL","objetAssure":"Clio bleue",
+                 "primeTtc":480.00,"montantEcheance":480.00,"ibanFin":"0189","dateEffet":"%s"}"""
+                .formatted(UUID.randomUUID(), LocalDate.now());
+        UUID id = UUID.fromString(JsonPath.read(creer(demande), "$.id"));
+
+        // La recherche ignore la casse et combine les filtres
+        mvc.perform(get("/api/contrats").param("texte", " CLIO ").param("produit", "AUTO")
+                        .param("statut", "EN_ATTENTE_SIGNATURE").with(role("sophie", "GESTIONNAIRE")))
+                .andExpect(jsonPath("$.content", hasSize(1))).andExpect(jsonPath("$.content[0].id").value(id.toString()));
+        mvc.perform(get("/api/contrats").param("texte", "clio").param("produit", "HABITATION")
+                .with(role("sophie", "GESTIONNAIRE"))).andExpect(jsonPath("$.content", hasSize(0)));
+        mvc.perform(get("/api/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE")))
+                .andExpect(jsonPath("$[?(@.produit == 'AUTO')].nombre").value(1));
+
+        mvc.perform(post("/api/contrats/{id}/code-signature", id).with(assure("claire"))).andExpect(status().isAccepted());
+        assertThat(dernierMessage().getContenu()).contains("CODE_SIGNATURE");
+        mvc.perform(post("/api/contrats/{id}/renonciation", id).with(assure("claire")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RENONCIATION_IMPOSSIBLE"));
+
+        // Résiliation programmée arrivée à échéance : le traitement quotidien clôt le contrat
+        Contrat contrat = contrats.findById(id).orElseThrow();
+        contrat.setStatut(StatutContrat.ACTIF);
+        contrat.setDateFin(LocalDate.now().minusDays(1));
+        contrats.save(contrat);
+        service.cloturerContratsEchus();
+        assertThat(contrats.findById(id).orElseThrow().getStatut()).isEqualTo(StatutContrat.RESILIE);
+        assertThat(dernierMessage().getContenu()).contains("CONTRAT_CLOTURE");
     }
 
     private String creer(String demande) throws Exception {
