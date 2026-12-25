@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: sinistre-service
+  config:
+    import: classpath:commun.yml
+server:
+  port: 8082
+iard:
+  base: sinistre
+  api:
+    chemin: sinistres
+    titre: API Sinistres
+    description: Déclaration, analyse de couverture et instruction des sinistres.
