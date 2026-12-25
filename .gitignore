@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+.angular/
+.idea/
+*.iml
+*.log
+.env
+k8s/overlays/*/secrets.env
