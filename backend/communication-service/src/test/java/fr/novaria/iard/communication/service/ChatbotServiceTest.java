@@ -61,4 +61,32 @@ class ChatbotServiceTest {
         assertThat(chatbot.repondre("statut de sin-2026-00001 ?", new Utilisateur("karim", "Karim", "", false)).texte())
                 .contains("en cours d'étude");
     }
+
+    @Test
+    @DisplayName("Paiements : les quittances payées ou annulées ne sont pas à régler")
+    void resteAPayer() {
+        when(dossiers.findByAssureIdAndNatureOrderByMajLeDesc("claire", "QUITTANCE")).thenReturn(List.of(
+                quittance("QUI-1", "EMISE"), quittance("QUI-2", "PAYEE"), quittance("QUI-3", "ANNULEE")));
+
+        assertThat(chatbot.repondre("Combien dois-je payer ?", CLAIRE).texte())
+                .contains("QUI-1", "à payer").doesNotContain("QUI-2", "QUI-3");
+    }
+
+    @Test
+    @DisplayName("Le statut d'une quittance annulée est écrit en français correct")
+    void quittanceAnnulee() {
+        when(dossiers.findById("QUI-2026-00001")).thenReturn(Optional.of(quittance("QUI-2026-00001", "ANNULEE")));
+        assertThat(chatbot.repondre("QUI-2026-00001", CLAIRE).texte()).endsWith(": annulée.");
+    }
+
+    @Test
+    @DisplayName("Un gestionnaire doit donner une référence : il n'a pas de contrats à son nom")
+    void gestionnaire() {
+        assertThat(chatbot.repondre("Quels sont mes contrats ?", new Utilisateur("sophie", "Sophie", "", true)).texte())
+                .contains("donnez-moi une référence");
+    }
+
+    private static Dossier quittance(String reference, String statut) {
+        return new Dossier(reference, "QUITTANCE", "claire", "20,47 €", statut, Instant.now());
+    }
 }
