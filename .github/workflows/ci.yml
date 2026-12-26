@@ -84,12 +84,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - { image: souscription-service, contexte: backend }
-          - { image: contrat-service, contexte: backend }
-          - { image: sinistre-service, contexte: backend }
-          - { image: quittance-service, contexte: backend }
-          - { image: communication-service, contexte: backend }
-          - { image: frontend, contexte: frontend }
+          - { image: souscription-service, contexte: backend, dockerfile: backend/souscription-service/Dockerfile }
+          - { image: contrat-service, contexte: backend, dockerfile: backend/contrat-service/Dockerfile }
+          - { image: sinistre-service, contexte: backend, dockerfile: backend/sinistre-service/Dockerfile }
+          - { image: quittance-service, contexte: backend, dockerfile: backend/quittance-service/Dockerfile }
+          - { image: communication-service, contexte: backend, dockerfile: backend/communication-service/Dockerfile }
+          - { image: frontend, contexte: frontend, dockerfile: frontend/Dockerfile }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -100,11 +100,11 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.contexte }}
-          build-args: SERVICE=${{ matrix.image }}
+          file: ${{ matrix.dockerfile }}
           push: true
           tags: ghcr.io/${{ steps.nom.outputs.depot }}/${{ matrix.image }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.contexte }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.contexte }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   deploiement:
     name: Déploiement Kubernetes

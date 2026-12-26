@@ -20,6 +20,7 @@ configMapGenerator:
       - ../../infra/kong/plugins/keycloak-jwt/schema.lua
   - name: iard-config
     literals:
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
       - DB_HOTE=postgres
       - DB_PORT=5432
       - KAFKA_SERVEURS=kafka:9092

@@ -3,6 +3,7 @@ name: iard
 x-service: &service
   restart: unless-stopped
   mem_limit: 420m
+  user: "10001" # jamais root, comme dans Kubernetes
   depends_on:
     postgres: { condition: service_healthy }
     kafka: { condition: service_healthy }
@@ -14,6 +15,8 @@ x-service: &service
     start_period: 40s
 
 x-environnement: &environnement
+  # Adapte Java à la mémoire du conteneur
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
   DB_HOTE: postgres
   DB_PORT: "5432"
   DB_MOT_DE_PASSE: ${DB_MOT_DE_PASSE:-iard}
@@ -98,31 +101,31 @@ services:
   souscription-service:
     <<: *service
     image: iard/souscription-service
-    build: { context: backend, args: { SERVICE: souscription-service } }
+    build: { context: backend, dockerfile: souscription-service/Dockerfile }
     environment: { <<: *environnement, PORT_SANTE: "8085", CONTRAT_SERVICE_URL: "http://contrat-service:8081" }
 
   contrat-service:
     <<: *service
     image: iard/contrat-service
-    build: { context: backend, args: { SERVICE: contrat-service } }
+    build: { context: backend, dockerfile: contrat-service/Dockerfile }
     environment: { <<: *environnement, PORT_SANTE: "8081" }
 
   sinistre-service:
     <<: *service
     image: iard/sinistre-service
-    build: { context: backend, args: { SERVICE: sinistre-service } }
+    build: { context: backend, dockerfile: sinistre-service/Dockerfile }
     environment: { <<: *environnement, PORT_SANTE: "8082" }
 
   quittance-service:
     <<: *service
     image: iard/quittance-service
-    build: { context: backend, args: { SERVICE: quittance-service } }
+    build: { context: backend, dockerfile: quittance-service/Dockerfile }
     environment: { <<: *environnement, PORT_SANTE: "8083" }
 
   communication-service:
     <<: *service
     image: iard/communication-service
-    build: { context: backend, args: { SERVICE: communication-service } }
+    build: { context: backend, dockerfile: communication-service/Dockerfile }
     environment: { <<: *environnement, PORT_SANTE: "8084" }
 
   frontend:

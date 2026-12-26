@@ -1,0 +1,14 @@
+#________________________Stage Build___________________
+FROM maven:3.9-eclipse-temurin-21-alpine AS build
+WORKDIR /app
+# Contexte : backend/, car le service a besoin du pom.xml parent et du module commun
+COPY . .
+RUN mvn clean package -pl souscription-service -am -DskipTests
+
+
+#________________________Stage Runtime_________________
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+COPY --from=build /app/souscription-service/target/*.jar app.jar
+EXPOSE 8085
+ENTRYPOINT ["java", "-jar", "app.jar"]
