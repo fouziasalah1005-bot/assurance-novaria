@@ -1,0 +1,15 @@
+# PostgreSQL, Kafka et Keycloak à une instance, pour un cluster de développement ou de démonstration.
+# Partagés par les overlays « local » et « eks ». Le secret iard-secrets vient de l'overlay.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [dependances.yaml]
+configMapGenerator:
+  - name: postgres-bases
+    files: [../../infra/postgres/creer-bases.sql]
+  - name: keycloak-realm
+    files: [../../infra/keycloak/realm-iard.json]
+  - name: keycloak-theme
+    files:
+      - ../../infra/keycloak/theme/iard/login/theme.properties
+      - ../../infra/keycloak/theme/iard/login/messages/messages_fr.properties
+      - ../../infra/keycloak/theme/iard/login/resources/css/iard.css

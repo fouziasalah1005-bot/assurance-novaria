@@ -1,130 +1,263 @@
-name: CI/CD
+# CI : contrôles automatiques du code, lancés sur chaque branche de feature et chaque pull request vers main.
+#
+# Ordre des jobs (needs) : chaque étape ne démarre que si la précédente est verte (sinon : skipped).
+#
+#   1. gitleaks           → aucun secret (mot de passe, clé, jeton) dans les nouveaux commits
+#   2. tests-unitaires    → *Test.java (surefire), sans base de données, pour chaque module
+#   3. tests-integration  → *IT.java (failsafe), application complète + vrais PostgreSQL et Kafka (Testcontainers)
+#   4. sonar-backend      → couverture des deux types de tests réunie, rapport JaCoCo, analyse SonarQube, barrière qualité
+#   (en parallèle après gitleaks) frontend → npm ci, tests, build de production, analyse SonarQube
+#   (en parallèle après gitleaks) manifestes → les fichiers Kubernetes se génèrent sans erreur
+#
+#   gitleaks ─┬─► tests-unitaires (x6) ─► tests-integration (x5) ─► sonar-backend
+#             ├─► frontend
+#             └─► manifestes
+#
+# SonarQube : renseigner la variable SONAR_HOST_URL et le secret SONAR_TOKEN dans le dépôt GitHub.
+# Tant qu'ils sont absents, l'analyse est sautée avec un avertissement (le reste de la CI s'exécute).
+# Après le merge sur main, c'est la CD (cd.yml) qui prend le relais.
+name: CI
 
 on:
   push:
-    branches: [main]
+    branches-ignore: [main]
   pull_request:
+    branches: [main]
 
+# Un nouvel envoi sur la même branche annule l'exécution précédente, devenue inutile
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
 jobs:
-  secrets:
-    name: Secrets - Gitleaks
+  # ---------- 1. Secrets ----------
+  gitleaks:
+    name: Secrets (gitleaks)
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 } # un secret supprimé reste lisible dans l'historique
-      - name: Chercher des secrets dans tous les commits
-        # --redact : la valeur trouvée n'apparaît jamais dans les journaux
-        run: >
-          docker run --rm -v "$PWD:/depot:ro"
-          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/depot
-          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          git --redact --verbose --no-banner /depot
-
-  backend:
-    name: Backend - build, tests, SonarQube
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: backend } }
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 } # historique complet pour l'analyse du nouveau code
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21, cache: maven }
-      - name: Compiler et exécuter les tests unitaires et d'intégration
-        run: ./mvnw -B -T 1C verify
-      - name: Publier le rapport de couverture JaCoCo
-        uses: actions/upload-artifact@v4
-        with: { name: rapport-jacoco, path: backend/couverture/target/site/jacoco-aggregate }
-      - name: Analyse SonarQube et Quality Gate
-        # Ignorée tant que le dépôt n'a pas ses secrets SonarQube
-        if: env.SONAR_TOKEN != ''
-        # sonar.qualitygate.wait=true (pom.xml) : la CI échoue si le Quality Gate est rouge
-        run: ./mvnw -B sonar:sonar
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with: { name: rapports-tests, path: backend/*/target/*-reports }
     env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-  frontend:
-    name: Frontend - build et tests
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: frontend } }
+      GITLEAKS_VERSION: 8.30.1
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - run: npm ci
-      - run: npm test -- --watch=false
-      - run: npm run build
-
-  manifestes:
-    name: Kubernetes - validation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cp k8s/overlays/local/secrets.env.exemple k8s/overlays/local/secrets.env
-      - run: kubectl kustomize k8s/overlays/local --load-restrictor LoadRestrictionsNone > /dev/null
-
-  images:
-    name: Image ${{ matrix.image }}
-    needs: [secrets, backend, frontend, manifestes]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions: { contents: read, packages: write }
-    strategy:
-      matrix:
-        include:
-          - { image: souscription-service, contexte: backend, dockerfile: backend/souscription-service/Dockerfile }
-          - { image: contrat-service, contexte: backend, dockerfile: backend/contrat-service/Dockerfile }
-          - { image: sinistre-service, contexte: backend, dockerfile: backend/sinistre-service/Dockerfile }
-          - { image: quittance-service, contexte: backend, dockerfile: backend/quittance-service/Dockerfile }
-          - { image: communication-service, contexte: backend, dockerfile: backend/communication-service/Dockerfile }
-          - { image: frontend, contexte: frontend, dockerfile: frontend/Dockerfile }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - id: nom
-        run: echo "depot=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.contexte }}
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: ghcr.io/${{ steps.nom.outputs.depot }}/${{ matrix.image }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          fetch-depth: 0
 
-  deploiement:
-    name: Déploiement Kubernetes
-    needs: images
-    # Activer en définissant la variable DEPLOIEMENT_ACTIF=true et le secret KUBE_CONFIG
-    if: vars.DEPLOIEMENT_ACTIF == 'true'
+      - name: Installer gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      # Seulement les commits apportés par la branche ou la pull request
+      - name: Rechercher des secrets
+        run: gitleaks git . --log-opts="origin/main..HEAD" --redact --verbose --exit-code 1
+
+  # ---------- 2. Tests unitaires : rapides, sans base de données (*Test.java, surefire) ----------
+  # On utilise le Maven déjà installé sur le runner : ./mvnw le téléchargerait à chaque fois.
+  # Le back est un projet Maven multi-modules : -pl choisit le module, -am construit aussi ceux dont il dépend (commun).
+  tests-unitaires:
+    name: Tests unitaires ${{ matrix.module }}
+    needs: gitleaks
     runs-on: ubuntu-latest
-    environment: production
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [commun, souscription-service, contrat-service, sinistre-service, quittance-service, communication-service]
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - name: Appliquer les manifestes avec les images de ce commit
-        env:
-          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      # "test" = compilation + tests unitaires uniquement (les *IT.java ne sont pas lancés à cette phase)
+      - name: Tests unitaires
+        run: mvn -B test -pl ${{ matrix.module }} -am
+
+      - name: Rapports des tests unitaires
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-unitaires-${{ matrix.module }}
+          path: backend/${{ matrix.module }}/target/surefire-reports/
+          if-no-files-found: ignore
+
+      # Couverture mesurée par JaCoCo pendant ces tests, transmise au job Sonar
+      - name: Couverture des tests unitaires
+        uses: actions/upload-artifact@v4
+        with:
+          name: couverture-unitaires-${{ matrix.module }}
+          path: backend/${{ matrix.module }}/target/jacoco.exec
+          if-no-files-found: error
+          retention-days: 1
+
+  # ---------- 3. Tests d'intégration : application complète + vrais PostgreSQL et Kafka (*IT.java, failsafe) ----------
+  # Ne démarrent que si TOUS les tests unitaires sont verts (needs).
+  tests-integration:
+    name: Tests d'intégration ${{ matrix.module }}
+    needs: tests-unitaires
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [souscription-service, contrat-service, sinistre-service, quittance-service, communication-service]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      # "verify" lance surefire puis failsafe : -Dtest=none saute les tests unitaires (déjà passés au job précédent),
+      # failsafe lance les *IT.java. Testcontainers démarre PostgreSQL et Kafka dans le Docker du runner.
+      - name: Tests d'intégration
+        run: mvn -B verify -pl ${{ matrix.module }} -am -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Rapports des tests d'intégration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-integration-${{ matrix.module }}
+          path: backend/${{ matrix.module }}/target/failsafe-reports/
+          if-no-files-found: ignore
+
+      - name: Couverture des tests d'intégration
+        uses: actions/upload-artifact@v4
+        with:
+          name: couverture-integration-${{ matrix.module }}
+          path: backend/${{ matrix.module }}/target/jacoco.exec
+          if-no-files-found: error
+          retention-days: 1
+
+  # ---------- 4. Couverture et SonarQube : un seul projet Sonar pour tout le back ----------
+  sonar-backend:
+    name: Couverture et Sonar backend
+    needs: tests-integration
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # historique complet : Sonar attribue chaque ligne à son auteur
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: Récupérer la couverture de tous les tests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: couverture-*
+          path: couverture-recue
+
+      # Chaque fichier va dans le target/ de son module, où le module Maven "couverture" (report-aggregate) les réunit
+      - name: Ranger la couverture par module
         run: |
-          mkdir -p ~/.kube && echo "$KUBE_CONFIG" > ~/.kube/config && chmod 600 ~/.kube/config
-          cd k8s/base
-          for s in souscription-service contrat-service sinistre-service quittance-service communication-service frontend; do
-            kustomize edit set image "iard/$s=ghcr.io/${GITHUB_REPOSITORY,,}/$s:$GITHUB_SHA"
+          for dossier in ../couverture-recue/couverture-*; do
+            nom="$(basename "$dossier")"      # couverture-<unitaires|integration>-<module>
+            type="$(cut -d- -f2 <<< "$nom")"
+            module="$(cut -d- -f3- <<< "$nom")"
+            mkdir -p "$module/target"
+            cp "$dossier/jacoco.exec" "$module/target/jacoco-$type.exec"
           done
-          kubectl kustomize . --load-restrictor LoadRestrictionsNone | kubectl apply -n iard -f -
-          for s in souscription-service contrat-service sinistre-service quittance-service communication-service frontend kong; do
-            kubectl rollout status -n iard "deployment/$s" --timeout=180s
+          ls -l ./*/target/*.exec
+
+      # Compile et produit le rapport global, sans relancer les tests
+      - name: Rapport de couverture JaCoCo
+        run: mvn -B verify -DskipTests
+
+      - name: Publier le rapport JaCoCo
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-jacoco
+          path: backend/couverture/target/site/jacoco-aggregate
+          if-no-files-found: error
+
+      - name: SonarQube non configuré
+        if: env.SONAR_HOST_URL == '' || env.SONAR_TOKEN == ''
+        run: |
+          echo "::warning::Analyse SonarQube sautée pour le backend : variable SONAR_HOST_URL ou secret SONAR_TOKEN absent"
+
+      # Nom complet du plugin : le raccourci "sonar:sonar" oblige Maven à chercher parmi tous les plugins standard
+      - name: Analyse SonarQube
+        if: env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != ''
+        timeout-minutes: 15
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.token="$SONAR_TOKEN" -Dsonar.qualitygate.wait=true
+
+  # ---------- Frontend ----------
+  frontend:
+    name: Frontend
+    needs: gitleaks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Tests
+        run: npm test -- --watch=false
+
+      - name: Build de production
+        run: npx ng build --configuration production
+
+      - name: Analyse SonarQube
+        if: env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
+        with:
+          projectBaseDir: frontend
+          args: -Dsonar.qualitygate.wait=true
+
+      - name: SonarQube non configuré
+        if: env.SONAR_HOST_URL == '' || env.SONAR_TOKEN == ''
+        run: |
+          echo "::warning::Analyse SonarQube sautée pour le frontend : variable SONAR_HOST_URL ou secret SONAR_TOKEN absent"
+
+  # ---------- Kubernetes ----------
+  manifestes:
+    name: Manifestes Kubernetes
+    needs: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Générer les manifestes de chaque environnement
+        run: |
+          for env in local eks; do
+            cp k8s/overlays/local/secrets.env.exemple "k8s/overlays/$env/secrets.env"
+            kubectl kustomize "k8s/overlays/$env" --load-restrictor LoadRestrictionsNone > /dev/null
+            echo "$env : OK"
           done
