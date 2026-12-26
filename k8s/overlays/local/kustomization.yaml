@@ -4,17 +4,9 @@ namespace: iard
 resources:
   - namespace.yaml
   - ../../base
-  - dependances.yaml
+  - ../../dependances
 # Les fichiers viennent de infra/ : lancer avec --load-restrictor LoadRestrictionsNone (voir README)
 configMapGenerator:
-  - name: postgres-bases
-    files: [../../../infra/postgres/creer-bases.sql]
-  - name: keycloak-realm
-    files: [../../../infra/keycloak/realm-iard.json]
-  - name: keycloak-theme
-    files:
-      - ../../../infra/keycloak/theme/iard/login/theme.properties
-      - ../../../infra/keycloak/theme/iard/login/resources/css/iard.css
   - name: iard-config
     behavior: merge
     literals: [DEMO_DONNEES=true]

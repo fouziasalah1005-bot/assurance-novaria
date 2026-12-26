@@ -48,7 +48,7 @@ Du devis au contrat : quand l'assuré valide son devis, souscription-service app
 
 - `backend/commun` : sécurité, gestion des exceptions, outbox transactionnel, configuration Kafka.
 - `infra/` : routes Kong, bases, realm et thème Keycloak, Logstash, Kibana.
-- `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` : chaîne CI/CD.
+- `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` contrôle chaque branche et pull request, `cd.yml` déploie sur EKS après le merge sur `main`.
 
 ### Sécurité d'un appel /api
 
@@ -130,7 +130,11 @@ SPRING_PROFILES_ACTIVE=logstash docker compose --profile elk up -d
 
 **JaCoCo** : `./mvnw verify` réunit la couverture de tous les services dans `backend/couverture/target/site/jacoco-aggregate`. `docker compose --profile qualite up -d couverture` l'affiche sur http://localhost:9011. La CI joint le même rapport à chaque exécution (`rapport-jacoco`).
 
-**Gitleaks** : la CI cherche des secrets dans tout l'historique Git. Une fuite bloque les images et le déploiement.
+**Gitleaks** : premier job de la CI, il cherche des secrets dans les commits de la branche. Une fuite arrête toute la suite.
+
+**CI** : `gitleaks`, puis tests unitaires, puis tests d'intégration, puis couverture et SonarQube. Pour activer l'analyse, définir dans GitHub la variable `SONAR_HOST_URL` et le secret `SONAR_TOKEN`.
+
+**CD** : sautée tant que les variables `EKS_CLUSTER` et `EKS_HOTE` sont absentes. Elle a aussi besoin des secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et `EKS_SECRETS_ENV` (contenu : `k8s/overlays/local/secrets.env.exemple`, avec de vrais mots de passe). PostgreSQL, Kafka et Keycloak y tournent à une seule instance, avec les comptes de démonstration : ne pas y mettre de vraies données.
 
 **Kubernetes** : vérifier d'abord le cluster ciblé avec `kubectl config current-context`.
 

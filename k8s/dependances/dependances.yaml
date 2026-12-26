@@ -1,4 +1,4 @@
-# Dépendances à une instance, pour un cluster de développement uniquement.
+# Une seule instance chacun : ni haute disponibilité, ni sauvegarde. En production, préférer des services managés.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -30,6 +30,9 @@ spec:
           volumeMounts:
             - { name: donnees, mountPath: /var/lib/postgresql/data }
             - { name: bases, mountPath: /docker-entrypoint-initdb.d }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
           readinessProbe:
             exec: { command: [psql, -h, localhost, -U, iard, -d, keycloak, -c, "select 1"] }
       volumes:
@@ -73,6 +76,9 @@ spec:
             - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093" }
             - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
             - { name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx384m" }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 640Mi }
           readinessProbe:
             tcpSocket: { port: 9092 }
 ---
@@ -109,6 +115,10 @@ spec:
             - { name: KC_HTTP_RELATIVE_PATH, value: /auth }
             - { name: KC_HOSTNAME, value: "http://iard.localhost/auth" }
             - { name: KC_HEALTH_ENABLED, value: "true" }
+            - { name: JAVA_OPTS_KC_HEAP, value: "-Xms128m -Xmx384m" }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 800Mi }
           volumeMounts:
             - { name: realm, mountPath: /opt/keycloak/data/import }
             - { name: theme, mountPath: /opt/keycloak/themes/iard/login }
@@ -124,6 +134,7 @@ spec:
             name: keycloak-theme
             items:
               - { key: theme.properties, path: theme.properties }
+              - { key: messages_fr.properties, path: messages/messages_fr.properties }
               - { key: iard.css, path: resources/css/iard.css }
 ---
 apiVersion: v1

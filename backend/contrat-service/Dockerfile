@@ -1,5 +1,5 @@
 #________________________Stage Build___________________
-FROM maven:3.9-eclipse-temurin-21-alpine AS build
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21-alpine AS build
 WORKDIR /app
 # Contexte : backend/, car le service a besoin du pom.xml parent et du module commun
 COPY . .
