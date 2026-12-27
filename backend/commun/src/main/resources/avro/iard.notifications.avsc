@@ -1,0 +1,71 @@
+{
+  "type": "record",
+  "name": "EvenementNotification",
+  "namespace": "fr.novaria.iard.evenement",
+  "doc": "Message à remettre à un assuré",
+  "fields": [
+    {
+      "name": "id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Identifiant unique : permet aux consommateurs d'ignorer un doublon"
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "doc": "Nature de l'évènement, par exemple CONTRAT_SOUSCRIT"
+    },
+    {
+      "name": "cle",
+      "type": "string",
+      "doc": "Clé de partition : l'ordre est garanti pour un même dossier"
+    },
+    {
+      "name": "date",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Relie l'évènement à la requête d'origine"
+    },
+    {
+      "name": "donnees",
+      "type": {
+        "type": "record",
+        "name": "DonneesNotification",
+        "fields": [
+          {
+            "name": "assureId",
+            "type": "string"
+          },
+          {
+            "name": "titre",
+            "type": "string"
+          },
+          {
+            "name": "message",
+            "type": "string"
+          },
+          {
+            "name": "lien",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          }
+        ]
+      }
+    }
+  ]
+}

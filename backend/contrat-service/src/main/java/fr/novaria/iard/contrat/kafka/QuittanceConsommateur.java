@@ -17,8 +17,7 @@ public class QuittanceConsommateur {
     private final LecteurEvenements lecteur;
 
     @KafkaListener(topics = Topics.QUITTANCES)
-    void recevoir(String message) {
-        Evenement evenement = lecteur.lire(message);
+    void recevoir(Evenement evenement) {
         contrats.appliquerQuittance(evenement.type(), lecteur.donnees(evenement, QuittanceEvenement.class));
     }
 }

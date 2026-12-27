@@ -13,19 +13,11 @@ public class LecteurEvenements {
 
     private final ObjectMapper json;
 
-    public Evenement lire(String message) {
-        try {
-            return json.readValue(message, Evenement.class);
-        } catch (JsonProcessingException e) {
-            // Inutile de réessayer un message illisible : il part directement dans le topic .DLT
-            throw new MessageIllisibleException(e);
-        }
-    }
-
     public <T> T donnees(Evenement evenement, Class<T> type) {
         try {
             return json.treeToValue(evenement.donnees(), type);
         } catch (JsonProcessingException e) {
+            // Inutile de réessayer un message illisible : il part directement dans le topic .DLT
             throw new MessageIllisibleException(e);
         }
     }

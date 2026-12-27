@@ -1,18 +1,17 @@
 package fr.novaria.iard.communication.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import fr.novaria.iard.commun.exception.MessageIllisibleException;
-import fr.novaria.iard.commun.kafka.LecteurEvenements;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import fr.novaria.iard.commun.dto.Evenement;
 import fr.novaria.iard.commun.kafka.Topics;
 import fr.novaria.iard.communication.dto.MessageRecuDto;
 import fr.novaria.iard.communication.service.EvenementService;
+import java.time.Instant;
+import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,13 +19,11 @@ import org.mockito.ArgumentCaptor;
 
 class EvenementConsommateurTest {
 
-    private static final String MESSAGE = """
-            {"id":"00000000-0000-4000-8000-000000000001","type":"SINISTRE_DECLARE","cle":"s1",
-             "date":"2026-03-02T09:00:00Z","correlationId":"corr-1","donnees":{}}""";
+    private static final Evenement MESSAGE = new Evenement(UUID.randomUUID(), "SINISTRE_DECLARE", "s1",
+            Instant.parse("2026-03-02T09:00:00Z"), "corr-1", JsonNodeFactory.instance.objectNode());
 
     private final EvenementService service = mock(EvenementService.class);
-    private final EvenementConsommateur consommateur =
-            new EvenementConsommateur(service, new LecteurEvenements(JsonMapper.builder().findAndAddModules().build()));
+    private final EvenementConsommateur consommateur = new EvenementConsommateur(service);
 
     @Test
     @DisplayName("Chaque topic est confié au bon traitement, avec sa position dans Kafka")
@@ -46,15 +43,7 @@ class EvenementConsommateurTest {
         verify(service).traiterDemande(any());
     }
 
-    @Test
-    @DisplayName("Un message illisible est signalé comme tel, pour partir dans le topic .DLT")
-    void messageIllisible() {
-        ConsumerRecord<String, String> casse = recu(Topics.SINISTRES, "{pas du json");
-        assertThatThrownBy(() -> consommateur.sinistre(casse)).isInstanceOf(MessageIllisibleException.class);
-        verifyNoInteractions(service);
-    }
-
-    private static ConsumerRecord<String, String> recu(String topic, String contenu) {
+    private static ConsumerRecord<String, Evenement> recu(String topic, Evenement contenu) {
         return new ConsumerRecord<>(topic, 2, 42L, "s1", contenu);
     }
 }

@@ -1,4 +1,5 @@
-# Une seule instance chacun : ni haute disponibilité, ni sauvegarde. En production, préférer des services managés.
+# Kafka : 3 brokers. PostgreSQL, Schema Registry et Keycloak : une seule instance, sans haute disponibilité ni sauvegarde.
+# En production, préférer des services managés.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -49,12 +50,16 @@ spec:
   selector: { app: postgres }
   ports: [{ port: 5432 }]
 ---
+# 3 brokers en KRaft. StatefulSet : chaque pod garde son nom (kafka-0, kafka-1, kafka-2) et son disque
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: kafka
 spec:
-  strategy: { type: Recreate }
+  serviceName: kafka
+  replicas: 3
+  # Les 3 pods démarrent ensemble : le quorum a besoin de 2 contrôleurs
+  podManagementPolicy: Parallel
   selector:
     matchLabels: { app: kafka }
   template:
@@ -62,33 +67,119 @@ spec:
       labels: { app: kafka }
     spec:
       enableServiceLinks: false
+      securityContext: { fsGroup: 1000 }
+      # Un broker par nœud si possible : la perte d'un nœud n'en arrête qu'un
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: { matchLabels: { app: kafka } }
       containers:
         - name: kafka
           image: apache/kafka:4.3.2
+          # Le numéro et l'adresse du broker viennent du nom du pod : kafka-0 devient le broker 1
+          command:
+            - bash
+            - -c
+            - |
+              export KAFKA_NODE_ID=$((${HOSTNAME##*-} + 1))
+              export KAFKA_ADVERTISED_LISTENERS="INTERNE://$HOSTNAME.kafka:9092"
+              exec /etc/kafka/docker/run
           env:
-            - { name: KAFKA_NODE_ID, value: "1" }
+            - { name: CLUSTER_ID, value: LphXcbQvQjKsbrUBHIIizg }
             - { name: KAFKA_PROCESS_ROLES, value: "broker,controller" }
+            - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@kafka-0.kafka:9093,2@kafka-1.kafka:9093,3@kafka-2.kafka:9093" }
             - { name: KAFKA_LISTENERS, value: "INTERNE://:9092,CONTROLEUR://:9093" }
-            - { name: KAFKA_ADVERTISED_LISTENERS, value: "INTERNE://kafka:9092" }
             - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "INTERNE:PLAINTEXT,CONTROLEUR:PLAINTEXT" }
             - { name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLEUR }
             - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: INTERNE }
-            - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093" }
-            - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_NUM_PARTITIONS, value: "3" }
+            - { name: KAFKA_DEFAULT_REPLICATION_FACTOR, value: "3" }
+            - { name: KAFKA_MIN_INSYNC_REPLICAS, value: "2" }
+            - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "3" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "3" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "2" }
+            # Sous-dossier : un disque neuf contient déjà un dossier lost+found, que Kafka refuse
+            - { name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs }
             - { name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx384m" }
           resources:
             requests: { cpu: 100m, memory: 512Mi }
             limits: { memory: 640Mi }
           readinessProbe:
             tcpSocket: { port: 9092 }
+          volumeMounts:
+            - { name: donnees, mountPath: /var/lib/kafka/data }
+  volumeClaimTemplates:
+    - metadata: { name: donnees }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
 ---
+# Service sans adresse commune : le client contacte directement le broker qui dirige la partition
 apiVersion: v1
 kind: Service
 metadata:
   name: kafka
 spec:
+  clusterIP: None
+  # Les brokers doivent se trouver avant d'être prêts
+  publishNotReadyAddresses: true
   selector: { app: kafka }
-  ports: [{ port: 9092 }]
+  ports:
+    - { name: client, port: 9092 }
+    - { name: controleur, port: 9093 }
+---
+# Une maintenance de nœuds n'arrête jamais deux brokers à la fois
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kafka
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app: kafka }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schema-registry
+spec:
+  selector:
+    matchLabels: { app: schema-registry }
+  template:
+    metadata:
+      labels: { app: schema-registry }
+    spec:
+      # Sinon Kubernetes injecte SCHEMA_REGISTRY_PORT, que l'image refuse
+      enableServiceLinks: false
+      containers:
+        - name: schema-registry
+          image: confluentinc/cp-schema-registry:8.4.1
+          env:
+            - name: SCHEMA_REGISTRY_HOST_NAME
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - { name: SCHEMA_REGISTRY_LISTENERS, value: "http://0.0.0.0:8081" }
+            - { name: SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS, value: "PLAINTEXT://kafka-0.kafka:9092,PLAINTEXT://kafka-1.kafka:9092,PLAINTEXT://kafka-2.kafka:9092" }
+            - { name: SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR, value: "3" }
+            - { name: SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL, value: backward }
+            - { name: SCHEMA_REGISTRY_HEAP_OPTS, value: "-Xms128m -Xmx256m" }
+          resources:
+            requests: { cpu: 50m, memory: 320Mi }
+            limits: { memory: 448Mi }
+          readinessProbe:
+            httpGet: { path: /subjects, port: 8081 }
+            periodSeconds: 10
+            failureThreshold: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: schema-registry
+spec:
+  selector: { app: schema-registry }
+  ports: [{ port: 8081 }]
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -17,8 +17,7 @@ public class ContratConsommateur {
     private final LecteurEvenements lecteur;
 
     @KafkaListener(topics = Topics.CONTRATS)
-    void recevoir(String message) {
-        Evenement evenement = lecteur.lire(message);
+    void recevoir(Evenement evenement) {
         contrats.synchroniser(lecteur.donnees(evenement, ContratEvenement.class), evenement.date());
     }
 }

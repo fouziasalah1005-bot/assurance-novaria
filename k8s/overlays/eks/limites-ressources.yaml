@@ -1,13 +1,13 @@
 # Budget mémoire du namespace sur un cluster partagé.
-# Au repos : environ 3 Gi réservés et 5 Gi au maximum ; le reste sert aux rolling updates et à l'autoscaling.
+# Au repos : environ 4,5 Gi réservés et 7 Gi au maximum ; le reste sert aux rolling updates et à l'autoscaling.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
   name: memoire-namespace
 spec:
   hard:
-    requests.memory: 5Gi
-    limits.memory: 9Gi
+    requests.memory: 7Gi
+    limits.memory: 11Gi
 ---
 # Valeurs d'un conteneur qui n'en déclare pas : sans elles, le quota ferait refuser le pod
 apiVersion: v1

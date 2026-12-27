@@ -24,12 +24,15 @@ public class PublicateurEvenements {
 
     private final MessageSortantRepository messages;
     private final ObjectMapper json;
+    private final ConvertisseurAvro avro;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void publier(String topic, String type, String cle, Object donnees) {
         Instant maintenant = Instant.now();
         Evenement evenement = new Evenement(UUID.randomUUID(), type, cle, maintenant,
                 MDC.get(CorrelationFiltre.CLE), json.valueToTree(donnees));
+        // Un évènement hors contrat est refusé ici, avec l'action métier, et non plus tard dans l'outbox
+        avro.versAvro(topic, evenement);
         try {
             messages.save(new MessageSortant(topic, cle, json.writeValueAsString(evenement), maintenant));
         } catch (JsonProcessingException e) {

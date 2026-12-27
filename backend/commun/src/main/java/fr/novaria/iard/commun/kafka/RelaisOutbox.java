@@ -1,7 +1,10 @@
 package fr.novaria.iard.commun.kafka;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.novaria.iard.commun.dto.Evenement;
 import fr.novaria.iard.commun.entity.MessageSortant;
 import fr.novaria.iard.commun.repository.MessageSortantRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -21,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class RelaisOutbox {
 
     private final MessageSortantRepository messages;
-    private final KafkaTemplate<String, String> kafka;
+    private final KafkaTemplate<String, Object> kafka;
+    private final ObjectMapper json;
 
     @Scheduled(fixedDelayString = "${iard.outbox.delai-ms:500}")
     @Transactional
@@ -33,11 +37,12 @@ public class RelaisOutbox {
         if (lot.isEmpty()) {
             return;
         }
-        CompletableFuture<?>[] envois = lot.stream()
-                .map(m -> kafka.send(m.getTopic(), m.getCle(), m.getContenu()))
-                .toArray(CompletableFuture[]::new);
+        List<CompletableFuture<?>> envois = new ArrayList<>();
+        for (MessageSortant m : lot) {
+            envois.add(kafka.send(m.getTopic(), m.getCle(), json.readValue(m.getContenu(), Evenement.class)));
+        }
         // En cas d'échec, l'exception annule la suppression : le lot sera renvoyé (« au moins une fois »)
-        CompletableFuture.allOf(envois).get(20, TimeUnit.SECONDS);
+        CompletableFuture.allOf(envois.toArray(CompletableFuture[]::new)).get(20, TimeUnit.SECONDS);
         messages.deleteAllInBatch(lot);
         log.info("{} évènement(s) publié(s) sur Kafka", lot.size());
     }

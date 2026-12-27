@@ -329,8 +329,7 @@ if (!Set.of(contrat.getGaranties().split(",")).contains(type.getGarantie())) {
         code: {
           fichier: 'backend/sinistre-service/src/main/java/fr/novaria/iard/sinistre/kafka/ContratConsommateur.java',
           extrait: `@KafkaListener(topics = Topics.CONTRATS)
-void recevoir(String message) {
-    Evenement evenement = lecteur.lire(message);
+void recevoir(Evenement evenement) {
     contrats.synchroniser(lecteur.donnees(evenement, ContratEvenement.class), evenement.date());
 }`,
         },
@@ -454,8 +453,8 @@ this.minuterie = setTimeout(() => void this.calculer(demande), 350);`,
     apport: 'Les services s’informent par évènements : chacun réagit à son rythme et aucun message n’est perdu.',
     cv: 'Communication asynchrone inter-services avec Apache Kafka : notification de sinistre',
     metier: 'Déclarer un sinistre doit être immédiat. Prévenir l’assuré et les gestionnaires peut suivre quelques secondes après, mais ne doit jamais être oublié.',
-    technique: 'L’évènement est écrit dans la même transaction que le sinistre (outbox), puis publié. Les consommateurs sont idempotents, car un message peut arriver deux fois. Un message en erreur part dans un topic .DLT.',
-    technologies: ['Apache Kafka', 'Spring Kafka', 'Outbox transactionnel', 'Kafka UI'],
+    technique: 'L’évènement est écrit dans la même transaction que le sinistre (outbox), puis publié. Les consommateurs sont idempotents, car un message peut arriver deux fois. Un message en erreur part dans un topic .DLT. Le cluster a 3 brokers et chaque topic 3 partitions, copiées 3 fois : la perte d’un broker n’arrête rien. Schema Registry garde les schémas Avro et refuse une version incompatible.',
+    technologies: ['Apache Kafka', 'Spring Kafka', 'Schema Registry', 'Avro', 'Outbox transactionnel', 'Kafka UI'],
     exemples: [
       {
         titre: 'Notifier un sinistre', acteur: 'Claire puis Sophie',

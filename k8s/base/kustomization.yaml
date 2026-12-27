@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Les 5 micro-services, le front et la passerelle Kong. PostgreSQL, Kafka et Keycloak sont supposés fournis (managés en production) ;
+# Les 5 micro-services, le front et la passerelle Kong. PostgreSQL, Kafka, Schema Registry et Keycloak sont supposés fournis (managés en production) ;
 # l'overlay « local » les déploie pour un cluster de développement.
 resources:
   - souscription-service.yaml
@@ -23,7 +23,8 @@ configMapGenerator:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
       - DB_HOTE=postgres
       - DB_PORT=5432
-      - KAFKA_SERVEURS=kafka:9092
+      - KAFKA_SERVEURS=kafka-0.kafka:9092,kafka-1.kafka:9092,kafka-2.kafka:9092
+      - SCHEMA_REGISTRY_URL=http://schema-registry:8081
       - CONTRAT_SERVICE_URL=http://contrat-service:8081
       - OIDC_EMETTEUR=http://iard.localhost/auth/realms/iard
       - DEMO_DONNEES=false
