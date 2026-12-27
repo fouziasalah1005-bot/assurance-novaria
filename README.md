@@ -4,7 +4,7 @@ Application de démonstration. L'assureur, les assurés et les tarifs sont ficti
 
 ## Démarrer
 
-Seul Docker est nécessaire (environ 3,5 Go de mémoire libre).
+Seul Docker est nécessaire (environ 5 Go de mémoire libre).
 
 ```bash
 docker compose up -d --build
@@ -36,6 +36,20 @@ souscription-service crée le contrat par un appel REST à contrat-service.
 Les autres échanges passent par Kafka : iard.contrats, iard.sinistres, iard.quittances, iard.notifications
 ```
 
+### Kafka
+
+| Choix | Valeur | Effet |
+|---|---|---|
+| Brokers | 3, en KRaft (sans ZooKeeper) | Un broker peut s'arrêter sans interruption |
+| Partitions | 3 par topic | Jusqu'à 3 instances d'un service lisent en parallèle. La clé (identifiant du dossier) garde l'ordre |
+| Copies | 3, dont 2 obligatoires (`min.insync.replicas=2`, `acks=all`) | Un message accepté survit à la perte d'un broker |
+| Format | Avro, un schéma par topic dans `backend/commun/src/main/resources/avro` | Un évènement hors contrat est refusé avant l'envoi |
+| Schema Registry | Compatibilité `BACKWARD` | Un schéma qui casserait les consommateurs est refusé |
+| Message illisible | Topic `.DLT` | La partition n'est jamais bloquée. Registre injoignable : le consommateur attend |
+
+Faire évoluer un schéma : ajouter un champ facultatif, avec `"default": null`, et déployer les consommateurs en premier.
+En développement, le producteur enregistre lui-même son schéma. En production, c'est plutôt à la CI de le faire (`auto.register.schemas=false`).
+
 | Service | Responsabilité | API |
 |---|---|---|
 | `souscription-service` | Formules, tarification, devis, contrôle de la souscription | `/api/souscriptions`, `/api/devis` |
@@ -46,7 +60,7 @@ Les autres échanges passent par Kafka : iard.contrats, iard.sinistres, iard.qui
 
 Du devis au contrat : quand l'assuré valide son devis, souscription-service appelle `POST /interne/contrats` sur contrat-service, qui crée le contrat à signer et envoie le code. Kong n'expose pas cette adresse. En cas de panne, l'assuré reçoit une erreur 503 et son devis reste valable.
 
-- `backend/commun` : sécurité, gestion des exceptions, outbox transactionnel, configuration Kafka.
+- `backend/commun` : sécurité, gestion des exceptions, outbox transactionnel, configuration Kafka, schémas Avro.
 - `infra/` : routes Kong, bases, realm et thème Keycloak, Logstash, Kibana.
 - `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` contrôle chaque branche et pull request, `cd.yml` déploie sur EKS après le merge sur `main`.
 
@@ -106,7 +120,8 @@ Documentation Swagger : http://localhost:4210/api/contrats/docs/ui (remplacer `c
 
 | Outil | Adresse | Accès |
 |---|---|---|
-| Kafka UI, lecture seule | http://localhost:8091 | sans connexion |
+| Kafka UI, lecture seule : brokers, topics, messages, schémas | http://localhost:8091 | sans connexion |
+| Schema Registry (API) | http://localhost:8092/subjects | sans connexion |
 | Kong Manager | http://localhost:8102 (API : http://localhost:8101) | sans connexion |
 | Keycloak, realm `iard` | http://localhost:8190/auth/admin/master/console/#/iard | `admin` / `admin` |
 

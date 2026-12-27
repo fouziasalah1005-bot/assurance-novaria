@@ -5,10 +5,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import fr.novaria.iard.commun.dto.Evenement;
 import fr.novaria.iard.commun.dto.QuittanceEvenement;
 import fr.novaria.iard.commun.kafka.LecteurEvenements;
 import fr.novaria.iard.contrat.service.ContratService;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -22,11 +25,10 @@ class QuittanceConsommateurTest {
     void recevoir() {
         ContratService contrats = mock(ContratService.class);
         UUID contratId = UUID.randomUUID();
-        new QuittanceConsommateur(contrats, new LecteurEvenements(JsonMapper.builder().findAndAddModules().build()))
-                .recevoir("""
-                        {"id":"%s","type":"GARANTIES_SUSPENDUES","cle":"c1","date":"2026-05-02T09:00:00Z",
-                         "donnees":{"contratId":"%s","dateTraitement":"2026-05-02"}}"""
-                        .formatted(UUID.randomUUID(), contratId));
+        ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
+        new QuittanceConsommateur(contrats, new LecteurEvenements(json)).recevoir(new Evenement(UUID.randomUUID(),
+                "GARANTIES_SUSPENDUES", "c1", Instant.parse("2026-05-02T09:00:00Z"), null, json.createObjectNode()
+                        .put("contratId", contratId.toString()).put("dateTraitement", "2026-05-02")));
 
         ArgumentCaptor<QuittanceEvenement> recu = ArgumentCaptor.forClass(QuittanceEvenement.class);
         verify(contrats).appliquerQuittance(eq("GARANTIES_SUSPENDUES"), recu.capture());

@@ -123,7 +123,8 @@ jobs:
 
       - name: Attendre la fin du déploiement
         run: |
-          for deploiement in postgres kafka keycloak souscription-service contrat-service sinistre-service quittance-service communication-service frontend kong; do
+          kubectl -n "$NAMESPACE" rollout status statefulset/kafka --timeout=6m
+          for deploiement in postgres schema-registry keycloak souscription-service contrat-service sinistre-service quittance-service communication-service frontend kong; do
             kubectl -n "$NAMESPACE" rollout status "deployment/$deploiement" --timeout=6m
           done
           kubectl -n "$NAMESPACE" get pods

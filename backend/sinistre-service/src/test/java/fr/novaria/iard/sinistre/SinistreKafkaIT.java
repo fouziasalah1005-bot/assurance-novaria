@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.novaria.iard.commun.dto.ContratEvenement;
 import fr.novaria.iard.commun.dto.Evenement;
+import fr.novaria.iard.commun.kafka.EvenementDeserializer;
 import fr.novaria.iard.commun.kafka.Topics;
 import fr.novaria.iard.commun.securite.Utilisateur;
 import fr.novaria.iard.sinistre.dto.DemandeDeclarationDto;
@@ -14,14 +15,17 @@ import fr.novaria.iard.sinistre.enums.TypeSinistre;
 import fr.novaria.iard.sinistre.repository.ContratProjeteRepository;
 import fr.novaria.iard.sinistre.service.SinistreService;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,13 +40,16 @@ import org.testcontainers.kafka.KafkaContainer;
 
 /** Vérifie la chaîne asynchrone sur de vrais Kafka et PostgreSQL. */
 @Testcontainers
-@SpringBootTest(properties = {"iard.demo=false",
+@SpringBootTest(properties = {"iard.demo=false", "iard.kafka.repliques=1",
+        "spring.kafka.properties.schema.registry.url=" + SinistreKafkaIT.REGISTRE,
         "spring.kafka.properties.request.timeout.ms=" + SinistreKafkaIT.REQUETE_MAX_MS,
         "spring.kafka.producer.properties.max.block.ms=60000"})
 class SinistreKafkaIT {
 
     /** Une connexion restée muette est abandonnée au bout de 5 s, puis rouverte avant la fin de l'attente du test. */
     static final String REQUETE_MAX_MS = "5000";
+    /** Registre en mémoire de Confluent, partagé par le service et le test. */
+    static final String REGISTRE = "mock://sinistre-it";
     private static final Duration ATTENTE = Duration.ofSeconds(60);
 
     @Container
@@ -54,7 +61,7 @@ class SinistreKafkaIT {
             .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx384m");
 
     @Autowired
-    private KafkaTemplate<String, String> kafka;
+    private KafkaTemplate<String, Object> kafka;
     @Autowired
     private ContratProjeteRepository contrats;
     @Autowired
@@ -64,7 +71,7 @@ class SinistreKafkaIT {
 
     @Test
     @DisplayName("Suspension puis paiement reçus par Kafka : le sinistre survenu entre les deux reste non garanti")
-    void sinistrePendantUneSuspensionPassee() throws Exception {
+    void sinistrePendantUneSuspensionPassee() {
         UUID id = UUID.randomUUID();
         LocalDate jour = LocalDate.now();
         envoyer("CONTRAT_SUSPENDU", contrat(id, jour.minusDays(5)), Instant.now().minusSeconds(60));
@@ -76,10 +83,10 @@ class SinistreKafkaIT {
         assertThat(declarer(id, jour.minusDays(8)).resume().garantieAcquise()).isTrue();
     }
 
-    private void envoyer(String type, ContratEvenement contrat, Instant date) throws Exception {
+    private void envoyer(String type, ContratEvenement contrat, Instant date) {
         String cle = contrat.contratId().toString();
-        kafka.send(Topics.CONTRATS, cle, json.writeValueAsString(
-                new Evenement(UUID.randomUUID(), type, cle, date, null, json.valueToTree(contrat))));
+        kafka.send(Topics.CONTRATS, cle,
+                new Evenement(UUID.randomUUID(), type, cle, date, null, json.valueToTree(contrat)));
     }
 
     private SinistreDetailDto declarer(UUID contratId, LocalDate survenance) {
@@ -95,9 +102,9 @@ class SinistreKafkaIT {
 
     @Test
     @DisplayName("Contrat reçu par Kafka, puis déclaration publiée ; un message illisible part en DLT")
-    void chaineComplete() throws Exception {
+    void chaineComplete() {
         UUID contratId = UUID.randomUUID();
-        kafka.send(Topics.CONTRATS, contratId.toString(), "{illisible");
+        kafka.send(Topics.CONTRATS, contratId.toString(), "{illisible".getBytes(StandardCharsets.UTF_8));
         envoyer("CONTRAT_SOUSCRIT", contrat(contratId, null), Instant.now());
 
         // Le message valide, placé derrière le message illisible sur la même partition, est bien traité
@@ -105,15 +112,18 @@ class SinistreKafkaIT {
 
         declarer(contratId, LocalDate.now());
 
-        try (var consommateur = new KafkaConsumer<String, String>(Map.of(
+        try (var avro = new EvenementDeserializer(); var consommateur = new KafkaConsumer<String, byte[]>(Map.of(
                 "bootstrap.servers", KAFKA.getBootstrapServers(), "group.id", "test", "auto.offset.reset", "earliest",
                 "request.timeout.ms", REQUETE_MAX_MS),
-                new StringDeserializer(), new StringDeserializer())) {
+                new StringDeserializer(), new ByteArrayDeserializer())) {
+            avro.configure(Map.of("schema.registry.url", REGISTRE), false);
             consommateur.subscribe(List.of(Topics.SINISTRES, Topics.CONTRATS + ".DLT"));
-            StringBuilder recus = new StringBuilder();
+            List<String> recus = new ArrayList<>();
             await().atMost(ATTENTE).untilAsserted(() -> {
-                consommateur.poll(Duration.ofMillis(500)).forEach(m -> recus.append(m.value()));
-                assertThat(recus.toString()).contains("SINISTRE_DECLARE").contains("{illisible");
+                consommateur.poll(Duration.ofMillis(500)).forEach(m -> recus.add(m.topic().endsWith(".DLT")
+                        ? new String(m.value(), StandardCharsets.UTF_8)
+                        : avro.deserialize(m.topic(), m.value()).type()));
+                assertThat(recus).contains("SINISTRE_DECLARE", "{illisible");
             });
         }
     }

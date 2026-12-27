@@ -1,0 +1,115 @@
+{
+  "type": "record",
+  "name": "EvenementSinistre",
+  "namespace": "fr.novaria.iard.evenement",
+  "doc": "Étape franchie par un dossier de sinistre",
+  "fields": [
+    {
+      "name": "id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Identifiant unique : permet aux consommateurs d'ignorer un doublon"
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "doc": "Nature de l'évènement, par exemple CONTRAT_SOUSCRIT"
+    },
+    {
+      "name": "cle",
+      "type": "string",
+      "doc": "Clé de partition : l'ordre est garanti pour un même dossier"
+    },
+    {
+      "name": "date",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Relie l'évènement à la requête d'origine"
+    },
+    {
+      "name": "donnees",
+      "type": {
+        "type": "record",
+        "name": "DonneesSinistre",
+        "fields": [
+          {
+            "name": "sinistreId",
+            "type": {
+              "type": "string",
+              "logicalType": "uuid"
+            }
+          },
+          {
+            "name": "numero",
+            "type": "string"
+          },
+          {
+            "name": "numeroContrat",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "assureId",
+            "type": "string"
+          },
+          {
+            "name": "nomAssure",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "name": "statut",
+            "type": "string"
+          },
+          {
+            "name": "garantieAcquise",
+            "type": "boolean"
+          },
+          {
+            "name": "montantIndemnise",
+            "type": [
+              "null",
+              {
+                "type": "bytes",
+                "logicalType": "decimal",
+                "precision": 12,
+                "scale": 2
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "commentaire",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          }
+        ]
+      }
+    }
+  ]
+}

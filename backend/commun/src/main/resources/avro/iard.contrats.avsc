@@ -1,0 +1,181 @@
+{
+  "type": "record",
+  "name": "EvenementContrat",
+  "namespace": "fr.novaria.iard.evenement",
+  "doc": "État complet du contrat après l'évènement",
+  "fields": [
+    {
+      "name": "id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Identifiant unique : permet aux consommateurs d'ignorer un doublon"
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "doc": "Nature de l'évènement, par exemple CONTRAT_SOUSCRIT"
+    },
+    {
+      "name": "cle",
+      "type": "string",
+      "doc": "Clé de partition : l'ordre est garanti pour un même dossier"
+    },
+    {
+      "name": "date",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Relie l'évènement à la requête d'origine"
+    },
+    {
+      "name": "donnees",
+      "type": {
+        "type": "record",
+        "name": "DonneesContrat",
+        "fields": [
+          {
+            "name": "contratId",
+            "type": {
+              "type": "string",
+              "logicalType": "uuid"
+            }
+          },
+          {
+            "name": "numero",
+            "type": "string"
+          },
+          {
+            "name": "assureId",
+            "type": "string"
+          },
+          {
+            "name": "nomAssure",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "produit",
+            "type": "string"
+          },
+          {
+            "name": "formule",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "objetAssure",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "garanties",
+            "type": {
+              "type": "array",
+              "items": "string"
+            },
+            "default": []
+          },
+          {
+            "name": "franchise",
+            "type": [
+              "null",
+              {
+                "type": "bytes",
+                "logicalType": "decimal",
+                "precision": 12,
+                "scale": 2
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "fractionnement",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "montantEcheance",
+            "type": [
+              "null",
+              {
+                "type": "bytes",
+                "logicalType": "decimal",
+                "precision": 12,
+                "scale": 2
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "dateEffet",
+            "type": [
+              "null",
+              {
+                "type": "int",
+                "logicalType": "date"
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "dateFin",
+            "type": [
+              "null",
+              {
+                "type": "int",
+                "logicalType": "date"
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "suspenduDepuis",
+            "type": [
+              "null",
+              {
+                "type": "int",
+                "logicalType": "date"
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "statut",
+            "type": "string"
+          },
+          {
+            "name": "motif",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          }
+        ]
+      }
+    }
+  ]
+}

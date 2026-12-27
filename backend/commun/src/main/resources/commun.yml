@@ -11,12 +11,19 @@ spring:
     hibernate:
       ddl-auto: validate
   kafka:
-    bootstrap-servers: ${KAFKA_SERVEURS:localhost:29092}
+    bootstrap-servers: ${KAFKA_SERVEURS:localhost:29092,localhost:29093,localhost:29094}
+    properties:
+      schema.registry.url: ${SCHEMA_REGISTRY_URL:http://localhost:8092}
     consumer:
       group-id: ${spring.application.name}
       auto-offset-reset: earliest
+      # Un message illisible est transmis au gestionnaire d'erreurs au lieu de bloquer la partition
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: fr.novaria.iard.commun.kafka.EvenementDeserializer
     producer:
       acks: all
+      value-serializer: fr.novaria.iard.commun.kafka.EvenementSerializer
       properties:
         enable.idempotence: true
         delivery.timeout.ms: 15000
@@ -47,6 +54,9 @@ springdoc:
   override-with-generic-response: false
 iard:
   demo: ${DEMO_DONNEES:true}
+  kafka:
+    # Copies de chaque partition, au plus une par broker
+    repliques: ${KAFKA_REPLIQUES:3}
   passerelle:
     # Prouve qu'une requête vient de Kong. Sans valeur par défaut : le service refuse de démarrer sans lui
     secret: ${PASSERELLE_SECRET}

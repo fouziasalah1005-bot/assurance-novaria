@@ -1,0 +1,128 @@
+{
+  "type": "record",
+  "name": "EvenementQuittance",
+  "namespace": "fr.novaria.iard.evenement",
+  "doc": "Vie d'une quittance : paiement, relance, suspension",
+  "fields": [
+    {
+      "name": "id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Identifiant unique : permet aux consommateurs d'ignorer un doublon"
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "doc": "Nature de l'évènement, par exemple CONTRAT_SOUSCRIT"
+    },
+    {
+      "name": "cle",
+      "type": "string",
+      "doc": "Clé de partition : l'ordre est garanti pour un même dossier"
+    },
+    {
+      "name": "date",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Relie l'évènement à la requête d'origine"
+    },
+    {
+      "name": "donnees",
+      "type": {
+        "type": "record",
+        "name": "DonneesQuittance",
+        "fields": [
+          {
+            "name": "quittanceId",
+            "type": {
+              "type": "string",
+              "logicalType": "uuid"
+            }
+          },
+          {
+            "name": "numero",
+            "type": "string"
+          },
+          {
+            "name": "contratId",
+            "type": {
+              "type": "string",
+              "logicalType": "uuid"
+            }
+          },
+          {
+            "name": "numeroContrat",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "assureId",
+            "type": "string"
+          },
+          {
+            "name": "nomAssure",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "montant",
+            "type": [
+              "null",
+              {
+                "type": "bytes",
+                "logicalType": "decimal",
+                "precision": 12,
+                "scale": 2
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "dateEcheance",
+            "type": [
+              "null",
+              {
+                "type": "int",
+                "logicalType": "date"
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "statut",
+            "type": "string"
+          },
+          {
+            "name": "dateTraitement",
+            "type": [
+              "null",
+              {
+                "type": "int",
+                "logicalType": "date"
+              }
+            ],
+            "default": null
+          }
+        ]
+      }
+    }
+  ]
+}
