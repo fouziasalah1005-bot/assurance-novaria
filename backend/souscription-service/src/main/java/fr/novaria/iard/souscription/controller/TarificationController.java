@@ -30,7 +30,7 @@ public class TarificationController {
         return service.formules();
     }
 
-    @Operation(summary = "Simuler un tarif", description = "Renvoie la prime et le détail de chaque critère.")
+    @Operation(summary = "Simuler un tarif", description = "Ouvert sans compte. Renvoie la prime et le détail de chaque critère.")
     @ApiResponse(responseCode = "200", description = "Tarif calculé")
     @ApiResponse(responseCode = "422", description = "Risque refusé par une règle de souscription")
     @PostMapping("/tarification")

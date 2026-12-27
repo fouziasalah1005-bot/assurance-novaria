@@ -44,6 +44,11 @@ export class Auth {
     void this.keycloak.login({ redirectUri: location.origin + retour, loginHint: identifiant, locale: 'fr' });
   }
 
+  /** Ouvre le formulaire d'inscription de Keycloak : l'application ne voit jamais le mot de passe. */
+  inscrire(retour = '/'): void {
+    void this.keycloak.register({ redirectUri: location.origin + retour, locale: 'fr' });
+  }
+
   /** Déconnecte puis rouvre la connexion avec un autre identifiant, en revenant à la même page. */
   changerDeCompte(identifiant: string, retour: string): void {
     const params = new URLSearchParams({ compte: identifiant, retour });
@@ -82,6 +87,9 @@ export const jetonIntercepteur: HttpInterceptorFn = (requete, suite) => {
     switchMap((jeton) => suite(requete.clone({ setHeaders: { Authorization: `Bearer ${jeton}` } }))),
   );
 };
+
+/** Page d'accueil des visiteurs : une personne déjà connectée va directement dans son espace. */
+export const visiteur: CanActivateFn = () => !inject(Auth).connecte() || inject(Router).createUrlTree(['/']);
 
 /** Garde de confort : la vraie protection est appliquée par Kong (jeton) et par chaque micro-service (rôles). */
 export const reserve = (role?: Role): CanActivateFn => (_, etat) => {

@@ -40,6 +40,12 @@ services:
               clients: [iard-web]
               roles: [assure, gestionnaire]
               secret_passerelle: "{vault://env/passerelle-secret}"
+      # Simulation publique de la page d'accueil : prix calculé sans compte, limité par adresse
+      - name: simulation
+        paths: ["~/api/souscriptions/(formules|tarification)$"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
       # Documentation publique : même service, sans jeton
       - name: souscriptions-docs
         paths: ["~/api/souscriptions/docs(/|$)"]

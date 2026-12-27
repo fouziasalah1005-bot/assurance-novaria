@@ -23,4 +23,12 @@ export const EXEMPLES: Record<string, DemandeTarif> = {
 /** Seule la description du produit choisi est envoyée à l'API. */
 export const corpsDemande = (d: DemandeTarif): DemandeTarif => (d.produit === 'AUTO' ? { ...d, habitation: undefined } : { ...d, auto: undefined });
 
-export const demandeVierge = (): DemandeTarif => ({ produit: 'AUTO', formule: 'TIERS_PLUS', fractionnement: 'MENSUEL', auto: auto({ vehicule: '', bonusMalus: 1 }), habitation: habitation({}) });
+/** Rien n'est inventé à la place de l'utilisateur : seuls les choix les plus courants sont proposés. */
+export const demandeVierge = (): DemandeTarif => ({
+  produit: 'AUTO', formule: 'TIERS_PLUS', fractionnement: 'MENSUEL',
+  auto: auto({ vehicule: '', valeur: null, codePostal: '', dateNaissance: '', datePermis: '', bonusMalus: 1 }),
+  habitation: habitation({ surface: null, codePostal: '', capitalMobilier: null }),
+});
+
+/** Saisie d'exemple, pour essayer la simulation en un clic. */
+export const risquesExemple = () => ({ auto: auto({}), habitation: habitation({}) });

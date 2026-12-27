@@ -75,6 +75,10 @@ Du devis au contrat : quand l'assuré valide son devis, souscription-service app
 | 5. Identité | Spring, `PasserelleAuthenticationFilter` | `X-User-Id` et `X-User-Role` deviennent un objet `Authentication` |
 | 6. Droits | Spring, `SecuriteConfiguration`, `@PreAuthorize` et services | Rôle, propriétaire du dossier |
 
+Sans compte, un visiteur peut seulement simuler un prix (`/api/souscriptions/formules` et `/tarification`), avec une limite par adresse. L'inscription, par adresse e-mail, se fait
+sur la page de Keycloak et donne le rôle `assure`. Le devis simulé attend dans l'onglet, puis s'enregistre au retour. L'adresse e-mail n'est pas vérifiée : aucun serveur d'envoi.
+Un realm déjà importé n'est pas mis à jour par `realm-iard.json` : y activer l'inscription, ou repartir d'une base Keycloak vide.
+
 Kong efface les en-têtes `X-User-*` envoyés par un client. Les services n'acceptent ces en-têtes qu'avec le secret `PASSERELLE_SECRET`, partagé avec Kong :
 le changer hors d'un poste de développement. Pour lancer un service hors de Docker, définir cette variable (`passerelle-local` par défaut dans Docker Compose).
 
