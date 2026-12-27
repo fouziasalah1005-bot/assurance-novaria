@@ -111,7 +111,8 @@ services:
     ports: ["127.0.0.1:8092:8081"]
     depends_on: *kafka-pret
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8081/subjects || exit 1"]
+      # L'image n'a ni curl ni wget : requête HTTP en bash
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8081 && printf 'GET /subjects HTTP/1.0\\r\\n\\r\\n' >&3 && read -r etat <&3 && [[ $$etat == *' 200 '* ]]"]
       interval: 5s
       timeout: 5s
       retries: 30
