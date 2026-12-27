@@ -8,11 +8,21 @@
   "supportedLocales": ["fr"],
   "defaultLocale": "fr",
   "bruteForceProtected": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "passwordPolicy": "length(8) and notUsername and notEmail",
+  "defaultRole": { "name": "default-roles-iard" },
   "accessTokenLifespan": 300,
   "roles": {
     "realm": [
       { "name": "assure", "description": "Client : ses contrats, sinistres et paiements" },
-      { "name": "gestionnaire", "description": "Collaborateur : pilotage de tout le portefeuille" }
+      { "name": "gestionnaire", "description": "Collaborateur : pilotage de tout le portefeuille" },
+      {
+        "name": "default-roles-iard",
+        "description": "Rôles donnés à chaque compte créé en ligne",
+        "composite": true,
+        "composites": { "realm": ["assure"] }
+      }
     ]
   },
   "clients": [
@@ -36,19 +46,19 @@
       "id": "a1000000-0000-4000-8000-000000000001",
       "username": "claire", "firstName": "Claire", "lastName": "Martin", "email": "claire.martin@example.com",
       "enabled": true, "emailVerified": true, "realmRoles": ["assure"],
-      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+      "credentials": [{"type": "password", "userLabel": "Mot de passe : demo", "secretData": "{\"value\": \"mzFeUVTvYN8xqu0NiXevsmLiO2UaQuA05wtBwJ6ezpw=\", \"salt\": \"oC0ODLo1XvJ1XUj+twlVWw==\"}", "credentialData": "{\"hashIterations\": 600000, \"algorithm\": \"pbkdf2-sha256\"}"}]
     },
     {
       "id": "a1000000-0000-4000-8000-000000000002",
       "username": "karim", "firstName": "Karim", "lastName": "Haddad", "email": "karim.haddad@example.com",
       "enabled": true, "emailVerified": true, "realmRoles": ["assure"],
-      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+      "credentials": [{"type": "password", "userLabel": "Mot de passe : demo", "secretData": "{\"value\": \"qXmmM8PtiMYka57g/4cmfP50y0EK5o2MxJZlpVtdSKk=\", \"salt\": \"Oep27Fel8N3AeJtqDrxMOQ==\"}", "credentialData": "{\"hashIterations\": 600000, \"algorithm\": \"pbkdf2-sha256\"}"}]
     },
     {
       "id": "a1000000-0000-4000-8000-000000000003",
       "username": "sophie", "firstName": "Sophie", "lastName": "Renard", "email": "sophie.renard@example.com",
       "enabled": true, "emailVerified": true, "realmRoles": ["gestionnaire"],
-      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+      "credentials": [{"type": "password", "userLabel": "Mot de passe : demo", "secretData": "{\"value\": \"wJEaCv3DUxHCaMExGkTx7MT+wZtqJ2tiI2F00zaB4+A=\", \"salt\": \"D4tKBa54Vvub/KqnNNXJ2g==\"}", "credentialData": "{\"hashIterations\": 600000, \"algorithm\": \"pbkdf2-sha256\"}"}]
     }
   ]
 }

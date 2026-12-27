@@ -101,6 +101,18 @@ class SouscriptionIT {
     }
 
     @Test
+    @DisplayName("Un visiteur sans compte simule un prix, mais ne peut pas enregistrer de devis")
+    void simulationSansCompte() throws Exception {
+        mvc.perform(get("/api/souscriptions/formules")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(6)));
+        mvc.perform(post("/api/souscriptions/tarification").contentType(MediaType.APPLICATION_JSON)
+                .content(RISQUE.formatted(68))).andExpect(status().isOk()).andExpect(jsonPath("$.primeTtc").isNumber());
+        mvc.perform(post("/api/devis").contentType(MediaType.APPLICATION_JSON).content(RISQUE.formatted(68)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/souscriptions").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("Erreurs au format Problem Details : 400 pour la saisie, 422 pour une règle de gestion")
     void erreurs() throws Exception {
         mvc.perform(post("/api/devis").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)

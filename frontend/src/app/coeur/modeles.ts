@@ -8,12 +8,12 @@ export interface Page<T> {
 }
 export interface Formule { code: CodeFormule; produit: Produit; libelle: string; franchise: number; garanties: string[] }
 export interface RisqueAuto {
-  vehicule: string; puissanceFiscale: number; valeur: number; codePostal: string; dateNaissance: string;
+  vehicule: string; puissanceFiscale: number; valeur: number | null; codePostal: string; dateNaissance: string;
   datePermis: string; bonusMalus: number; sinistresResponsables: number; resiliePourNonPaiement: boolean;
 }
 export interface RisqueHabitation {
-  typeLogement: 'APPARTEMENT' | 'MAISON'; occupation: 'LOCATAIRE' | 'PROPRIETAIRE'; surface: number; codePostal: string;
-  capitalMobilier: number; alarme: boolean; sinistres: number; resiliePourNonPaiement: boolean;
+  typeLogement: 'APPARTEMENT' | 'MAISON'; occupation: 'LOCATAIRE' | 'PROPRIETAIRE'; surface: number | null; codePostal: string;
+  capitalMobilier: number | null; alarme: boolean; sinistres: number; resiliePourNonPaiement: boolean;
 }
 export interface DemandeTarif {
   produit: Produit; formule: CodeFormule; fractionnement: Fractionnement;

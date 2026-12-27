@@ -23,7 +23,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecuriteConfiguration {
 
     @Bean
-    SecurityFilterChain filtres(HttpSecurity http, @Value("${iard.passerelle.secret}") String secret) throws Exception {
+    SecurityFilterChain filtres(HttpSecurity http, @Value("${iard.passerelle.secret}") String secret,
+                                @Value("${iard.securite.chemins-publics:}") String[] cheminsPublics) throws Exception {
         return http
                 // API sans cookie de session : l'identité accompagne chaque requête
                 .csrf(AbstractHttpConfigurer::disable)
@@ -35,6 +36,7 @@ public class SecuriteConfiguration {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/api/*/docs/**", "/swagger-ui/**").permitAll()
+                        .requestMatchers(cheminsPublics).permitAll()
                         .anyRequest().hasAnyRole("ASSURE", "GESTIONNAIRE"))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))

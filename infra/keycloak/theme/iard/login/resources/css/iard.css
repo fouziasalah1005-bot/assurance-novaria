@@ -6,12 +6,59 @@
   --pf-v5-global--link--Color--hover: #0e3f34;
 }
 .login-pf body, body#keycloak-bg { background: #0e3f34 none; }
-.pf-v5-c-login__main { border-radius: 14px; border-top: 0 !important; overflow: hidden; }
-#kc-header-wrapper { color: #fff; text-transform: none; letter-spacing: -0.01em; font-weight: 700; }
-.pf-v5-c-login__main-header { border-top: 0; }
-.pf-v5-c-button.pf-m-primary { border-radius: 8px; padding-block: 12px; background: #17594a; }
+
+/* Page compacte : le formulaire entier tient dans la fenêtre, sans défilement */
+.pf-v5-c-login { min-height: 100dvh; padding: 8px 16px; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+.pf-v5-c-login .pf-v5-c-login__container { display: block; width: min(100%, 440px); max-width: none; margin: 0; padding: 0; }
+body[data-page-id="login-register"] .pf-v5-c-login__container { width: min(100%, 620px); }
+.pf-v5-c-login__header { margin: 0 0 12px; padding: 0; }
+.pf-v5-c-login__main { margin-top: 0 !important; }
+#kc-header-wrapper { margin: 0; padding: 0; font-size: 22px; line-height: 1.2; color: #fff; text-transform: none; letter-spacing: -0.01em; font-weight: 700; text-align: center; }
+#kc-header-wrapper a { color: #fff; text-decoration: none; }
+#kc-header-wrapper a:hover { text-decoration: underline; }
+.pf-v5-c-login__main { margin: 0; border-radius: 14px; border-top: 0 !important; overflow: hidden; }
+.pf-v5-c-login__main-header { display: block; border-top: 0; padding: 18px 28px 0; }
+#kc-page-title { font-size: 24px; line-height: 1.2; font-weight: 600; }
+.pf-v5-c-login__main-body { padding: 10px 28px 18px; }
+.pf-v5-c-login__main-footer:empty, .pf-v5-c-login__main > .pf-v5-c-login__main-footer { padding: 0; margin: 0; }
+.pf-v5-c-form { --pf-v5-c-form--GridGap: 12px; gap: 12px; }
+.pf-v5-c-form__helper-text { margin: 0; }
+/* Tous les champs affichés sont obligatoires : une phrase le dit, les astérisques sont inutiles */
+.pf-v5-c-form__label-required { display: none; }
+.subtitle { color: #51625c; }
+
+/* Contour complet : un champ se reconnaît au premier regard */
+.pf-v5-c-form-control { min-height: 42px; border-radius: 8px; }
+.pf-v5-c-form-control::before, .pf-v5-c-form-control::after { border: 1px solid #aebbb5 !important; border-radius: 8px; }
+.pf-v5-c-form-control:focus-within::after { border: 2px solid #17594a !important; }
+/* L'œil du mot de passe garde sa place : l'erreur se lit au contour et au message */
+.pf-v5-c-form-control__utilities { display: none; }
+[id^="input-error"] { font-size: 13px; line-height: 1.3; }
+.pf-v5-c-form-control.pf-m-error::after, .pf-v5-c-form-control:has([aria-invalid="true"])::after { border: 2px solid #b3341f !important; }
+.pf-v5-c-form-control > input { min-height: 42px; padding-inline: 12px; outline: none; }
+.pf-v5-c-input-group { position: relative; }
+.pf-v5-c-input-group .pf-m-fill input { padding-right: 48px; }
+.pf-v5-c-input-group .pf-v5-c-input-group__item:last-child { position: absolute; right: 0; top: 0; z-index: 2; }
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control { width: 44px; height: 42px; background: none; border-radius: 8px; }
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after { border: 0; }
+:focus-visible { outline: 3px solid #f4c152; outline-offset: 2px; }
+
+.pf-v5-c-button.pf-m-primary { border-radius: 8px; padding-block: 11px; font-weight: 600; background: #17594a; }
 .pf-v5-c-button.pf-m-primary:hover { background: #0e3f34; }
 /* Boutons Enregistrer et Annuler : même taille, bien séparés */
 .pf-v5-c-button.pf-m-secondary { border-radius: 8px; padding-block: 12px; }
 .pf-v5-c-form__actions { gap: 12px; align-items: center; }
 #kc-form-buttons, .kc-form-buttons { display: flex; gap: 12px; align-items: center; }
+.pf-v5-c-login__main-footer-band { padding: 12px 0 0; margin: 0; }
+
+/* Inscription : deux colonnes, dans l'ordre de lecture et de tabulation */
+@media (min-width: 560px) {
+  #kc-register-form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-items: start; }
+  #kc-register-form > * { grid-column: 1 / -1; }
+  #kc-register-form > .pf-v5-c-form__group:has(#password, #password-confirm, #firstName, #lastName) { grid-column: auto; }
+}
+@media (max-width: 559px) {
+  .pf-v5-c-login { padding: 10px; }
+  .pf-v5-c-login__main-header { padding: 16px 18px 0; } .pf-v5-c-login__main-body { padding: 6px 18px 12px; }
+  .pf-v5-c-form { --pf-v5-c-form--GridGap: 7px; gap: 7px; }
+}

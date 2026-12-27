@@ -12,7 +12,7 @@ import { Auth } from '../coeur/auth';
         <dl class="fiche">
           <dt>Nom</dt><dd>{{ auth.nom() }}</dd>
           <dt>Adresse e-mail</dt><dd>{{ auth.email() || 'Non renseignée' }}</dd>
-          <dt>Identifiant</dt><dd>{{ auth.identifiant() }}</dd>
+          @if (auth.identifiant() !== auth.email()) { <dt>Identifiant</dt><dd>{{ auth.identifiant() }}</dd> }
           <dt>Espace</dt><dd>{{ auth.gestionnaire() ? 'Gestionnaire' : 'Assuré' }}</dd>
         </dl>
         @if (!auth.gestionnaire()) { <p class="petit doux">Un changement de nom ne modifie pas les contrats déjà signés.</p> }
