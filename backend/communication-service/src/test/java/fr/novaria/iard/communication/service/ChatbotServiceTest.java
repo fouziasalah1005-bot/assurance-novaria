@@ -48,15 +48,18 @@ class ChatbotServiceTest {
             "azerty                                              | INCONNUE"})
     @DisplayName("Reconnaissance de l'intention")
     void intentions(String question, String attendue) {
+        // When / Then
         assertThat(chatbot.repondre(question, CLAIRE).intention()).isEqualTo(attendue);
     }
 
     @Test
     @DisplayName("Un assuré ne peut pas interroger le dossier d'un autre")
     void confidentialite() {
+        // Given : le dossier de Karim
         Dossier dossier = new Dossier("SIN-2026-00001", "SINISTRE", "karim", "Vol", "EN_INSTRUCTION", Instant.now());
         when(dossiers.findById("SIN-2026-00001")).thenReturn(Optional.of(dossier));
 
+        // When / Then : Claire ne le voit pas, Karim le voit
         assertThat(chatbot.repondre("statut de sin-2026-00001 ?", CLAIRE).intention()).isEqualTo("DOSSIER_INTROUVABLE");
         assertThat(chatbot.repondre("statut de sin-2026-00001 ?", new Utilisateur("karim", "Karim", "", false)).texte())
                 .contains("en cours d'étude");
@@ -65,9 +68,11 @@ class ChatbotServiceTest {
     @Test
     @DisplayName("Paiements : les quittances payées ou annulées ne sont pas à régler")
     void resteAPayer() {
+        // Given
         when(dossiers.findByAssureIdAndNatureOrderByMajLeDesc("claire", "QUITTANCE")).thenReturn(List.of(
                 quittance("QUI-1", "EMISE"), quittance("QUI-2", "PAYEE"), quittance("QUI-3", "ANNULEE")));
 
+        // When / Then
         assertThat(chatbot.repondre("Combien dois-je payer ?", CLAIRE).texte())
                 .contains("QUI-1", "à payer").doesNotContain("QUI-2", "QUI-3");
     }
@@ -75,13 +80,17 @@ class ChatbotServiceTest {
     @Test
     @DisplayName("Le statut d'une quittance annulée est écrit en français correct")
     void quittanceAnnulee() {
+        // Given
         when(dossiers.findById("QUI-2026-00001")).thenReturn(Optional.of(quittance("QUI-2026-00001", "ANNULEE")));
+
+        // When / Then
         assertThat(chatbot.repondre("QUI-2026-00001", CLAIRE).texte()).endsWith(": annulée.");
     }
 
     @Test
     @DisplayName("Un gestionnaire doit donner une référence : il n'a pas de contrats à son nom")
     void gestionnaire() {
+        // When / Then
         assertThat(chatbot.repondre("Quels sont mes contrats ?", new Utilisateur("sophie", "Sophie", "", true)).texte())
                 .contains("donnez-moi une référence");
     }

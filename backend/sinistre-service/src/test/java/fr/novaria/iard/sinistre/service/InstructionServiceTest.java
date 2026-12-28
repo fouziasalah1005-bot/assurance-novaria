@@ -39,12 +39,14 @@ class InstructionServiceTest {
             "COLLISION, 2026-05-22, false", "COLLISION, 2026-05-23, true"})
     @DisplayName("Délai : 2 jours ouvrés pour un vol, 5 pour les autres sinistres, hors week-end")
     void delais(TypeSinistre type, LocalDate declaration, boolean horsDelai) {
+        // When / Then
         assertThat(declarer(contrat(null, null), type, declaration).isHorsDelai()).isEqualTo(horsDelai);
     }
 
     @Test
     @DisplayName("Garantie absente, contrat suspendu ou terminé : non couvert")
     void couverture() {
+        // When / Then
         assertThat(declarer(contrat(null, null), TypeSinistre.COLLISION, SURVENANCE).isGarantieAcquise()).isTrue();
         assertThat(declarer(contrat(null, null), TypeSinistre.INCENDIE_VEHICULE, SURVENANCE).getAnalyse())
                 .contains("formule");
@@ -61,12 +63,15 @@ class InstructionServiceTest {
             "2026-05-10, 2026-05-14, true", "2026-05-16, 2026-05-20, true"})
     @DisplayName("Payer ne garantit pas après coup un sinistre survenu le 15 mai pendant la suspension")
     void suspensionTerminee(LocalDate debut, LocalDate paiement, boolean garanti) {
+        // Given : un contrat suspendu, puis payé
         ContratProjete contrat = contrat(null, debut);
         new ContratProjeteService(null, CONTRATS).appliquer(contrat, evenement(contrat.getId(), null, null),
                 paiement.atTime(12, 0).toInstant(ZoneOffset.UTC));
 
+        // When
         Sinistre sinistre = declarer(contrat, TypeSinistre.COLLISION, LocalDate.of(2026, 5, 22));
 
+        // Then
         assertThat(contrat.getSuspenduDepuis()).isNull();
         assertThat(sinistre.isGarantieAcquise()).isEqualTo(garanti);
         assertThat(sinistre.getAnalyse().contains("suspendues")).isEqualTo(!garanti);
@@ -76,13 +81,17 @@ class InstructionServiceTest {
     @CsvSource({"1000, 0, 250, 750.00", "1000, 20, 250, 550.00", "200, 0, 250, 0.00", "333.33, 10, 0, 300.00"})
     @DisplayName("Indemnité = dommages - vétusté - franchise, jamais négative")
     void indemnite(BigDecimal dommages, int vetuste, BigDecimal franchise, BigDecimal attendu) {
+        // When / Then
         assertThat(InstructionService.indemnite(dommages, vetuste, franchise)).isEqualTo(attendu);
     }
 
     @Test
     @DisplayName("L'instruction suit la machine à états")
     void transitions() {
+        // Given
         Sinistre sinistre = declarer(contrat(null, null), TypeSinistre.COLLISION, SURVENANCE);
+
+        // When / Then : les étapes interdites sont refusées, les autres passent
         refuse(sinistre, StatutSinistre.INDEMNISE, "", null, "TRANSITION_INTERDITE");
         avancer(sinistre, StatutSinistre.EN_INSTRUCTION, "", null);
         refuse(sinistre, StatutSinistre.REFUSE, " ", null, "MOTIF_OBLIGATOIRE");
@@ -90,6 +99,7 @@ class InstructionServiceTest {
         avancer(sinistre, StatutSinistre.ACCEPTE, "", new BigDecimal("1200"));
         avancer(sinistre, StatutSinistre.INDEMNISE, "", null);
 
+        // Then
         assertThat(sinistre.getMontantIndemnise()).isEqualByComparingTo("950");
         assertThat(sinistre.getEtapes()).hasSize(4);
     }
@@ -97,16 +107,22 @@ class InstructionServiceTest {
     @Test
     @DisplayName("Impossible d'accepter un sinistre non garanti")
     void nonGaranti() {
+        // Given : un sinistre non couvert, en instruction
         Sinistre sinistre = declarer(contrat(null, null), TypeSinistre.INCENDIE_VEHICULE, SURVENANCE);
         avancer(sinistre, StatutSinistre.EN_INSTRUCTION, "", null);
+
+        // When / Then
         refuse(sinistre, StatutSinistre.ACCEPTE, "", BigDecimal.TEN, "GARANTIE_NON_ACQUISE");
     }
 
     @Test
     @DisplayName("Date future ou type d'un autre produit : déclaration rejetée")
     void rejets() {
+        // Given
         ContratProjete contrat = contrat(null, null);
         LocalDate veille = SURVENANCE.minusDays(1);
+
+        // When / Then
         assertThatThrownBy(() -> declarer(contrat, TypeSinistre.COLLISION, veille)).hasMessageContaining("futur");
         assertThatThrownBy(() -> declarer(contrat, TypeSinistre.CAMBRIOLAGE, SURVENANCE))
                 .hasMessageContaining("ne correspond pas");

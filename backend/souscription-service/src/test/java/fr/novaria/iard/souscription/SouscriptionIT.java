@@ -57,7 +57,10 @@ class SouscriptionIT {
     @Test
     @DisplayName("Du devis à la création immédiate du contrat, même après une panne de contrat-service")
     void parcoursComplet() throws Exception {
+        // When
         String devisId = lire(poster("/api/devis", RISQUE.formatted(68), assure("claire")), "$.id");
+
+        // Then
         // Le devis se retrouve dans la liste, avec ses réponses, et reste privé
         mvc.perform(get("/api/devis").with(assure("claire"))).andExpect(jsonPath("$[0].statut").value("VALIDE"));
         mvc.perform(get("/api/devis/{id}", devisId).with(assure("claire")))
@@ -66,6 +69,7 @@ class SouscriptionIT {
                 .andExpect(jsonPath("$.demande.habitation.surface").value(68));
         mvc.perform(get("/api/devis/{id}", devisId).with(assure("karim"))).andExpect(status().isNotFound());
 
+        // Given
         String souscription = """
                 {"devisId":"%s","dateEffet":"%s","iban":"FR76 3000 6000 0112 3456 7890 189","conditionsAcceptees":true}"""
                 .formatted(devisId, LocalDate.now());
@@ -73,14 +77,19 @@ class SouscriptionIT {
         UUID contratId = UUID.randomUUID();
         when(contrats.creer(any(), any())).thenThrow(new ServiceIndisponibleException("indisponible", null))
                 .thenReturn(new ContratCreeDto(contratId, "CTR-1"));
+
+        // When / Then
         mvc.perform(post("/api/souscriptions").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
                 .content(souscription)).andExpect(status().isServiceUnavailable());
         mvc.perform(get("/api/devis").with(assure("claire"))).andExpect(jsonPath("$[0].statut").value("VALIDE"));
 
+        // When / Then
         // Le service répond de nouveau : le contrat est créé dans la même requête
         assertThat(lire(poster("/api/souscriptions", souscription, assure("claire")), "$.contratId"))
                 .isEqualTo(contratId.toString());
         mvc.perform(get("/api/devis").with(assure("claire"))).andExpect(jsonPath("$[0].statut").value("TRANSFORME"));
+
+        // When / Then
         // Le même devis ne peut pas être utilisé deux fois
         mvc.perform(post("/api/souscriptions").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
                         .content(souscription))
@@ -91,6 +100,7 @@ class SouscriptionIT {
     @Test
     @DisplayName("Sécurité : 401 si l'appel ne vient pas de Kong, 403 si le rôle est insuffisant")
     void securite() throws Exception {
+        // When / Then
         mvc.perform(get("/api/devis")).andExpect(status().isUnauthorized());
         // Identité inventée, envoyée directement au service
         mvc.perform(get("/api/devis").header(PasserelleAuthenticationFilter.ID, "claire")
@@ -103,6 +113,7 @@ class SouscriptionIT {
     @Test
     @DisplayName("Un visiteur sans compte simule un prix, mais ne peut pas enregistrer de devis")
     void simulationSansCompte() throws Exception {
+        // When / Then
         mvc.perform(get("/api/souscriptions/formules")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(6)));
         mvc.perform(post("/api/souscriptions/tarification").contentType(MediaType.APPLICATION_JSON)
                 .content(RISQUE.formatted(68))).andExpect(status().isOk()).andExpect(jsonPath("$.primeTtc").isNumber());
@@ -115,10 +126,13 @@ class SouscriptionIT {
     @Test
     @DisplayName("Erreurs au format Problem Details : 400 pour la saisie, 422 pour une règle de gestion")
     void erreurs() throws Exception {
+        // When / Then : surface trop petite, erreur de saisie
         mvc.perform(post("/api/devis").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
                         .content(RISQUE.formatted(4)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.champs['habitation.surface']").exists());
+
+        // When / Then : surface trop grande, règle de gestion
         mvc.perform(post("/api/devis").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
                         .content(RISQUE.formatted(400)))
                 .andExpect(status().isUnprocessableEntity())

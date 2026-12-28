@@ -38,9 +38,12 @@ class TraitementInterneControllerTest {
     @Test
     @DisplayName("Le CronJob lance le mois suivant sans préciser de période, et reçoit l'exécution à suivre")
     void lancer() throws Exception {
+        // Given
         when(traitements.planifierGeneration(null)).thenReturn(new EtatTraitementDto(7, EtatTraitement.EN_COURS));
 
+        // When
         mvc.perform(en("gestionnaire", post("/interne/traitements/generation")))
+                // Then
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.execution").value(7))
                 .andExpect(jsonPath("$.etat").value("EN_COURS"));
@@ -49,9 +52,12 @@ class TraitementInterneControllerTest {
     @Test
     @DisplayName("Un autre mois est en cours : 422, le CronJob réessaiera")
     void dejaEnCours() throws Exception {
+        // Given
         when(traitements.planifierGeneration(YearMonth.of(2027, 1))).thenThrow(TraitementImpossibleException.enCours());
 
+        // When
         mvc.perform(en("gestionnaire", post("/interne/traitements/generation").param("periode", "2027-01")))
+                // Then
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("TRAITEMENT_EN_COURS"));
     }
@@ -59,9 +65,12 @@ class TraitementInterneControllerTest {
     @Test
     @DisplayName("Suivre une exécution jusqu'à sa fin")
     void suivre() throws Exception {
+        // Given
         when(suivi.etat(7)).thenReturn(new EtatTraitementDto(8, EtatTraitement.TERMINE));
 
+        // When
         mvc.perform(en("gestionnaire", get("/interne/traitements/7")))
+                // Then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.execution").value(8))
                 .andExpect(jsonPath("$.etat").value("TERMINE"));
@@ -70,10 +79,12 @@ class TraitementInterneControllerTest {
     @Test
     @DisplayName("Sans le secret : 401. Avec le rôle assuré : 403. Rien n'est lancé")
     void acces() throws Exception {
+        // When / Then
         mvc.perform(post("/interne/traitements/generation").header(PasserelleAuthenticationFilter.ID, "pirate")
                 .header(PasserelleAuthenticationFilter.ROLE, "gestionnaire")).andExpect(status().isUnauthorized());
         mvc.perform(en("assure", post("/interne/traitements/generation"))).andExpect(status().isForbidden());
 
+        // Then
         verifyNoInteractions(traitements);
     }
 

@@ -58,11 +58,15 @@ class CommunicationIT {
     @Test
     @DisplayName("Un sinistre livré deux fois : une notification chacun, puis lecture et réponse du chatbot")
     void sinistreDeclare() throws Exception {
+        // Given
         MessageRecuDto message = message(Topics.SINISTRES, "SINISTRE_DECLARE", new SinistreEvenement(UUID.randomUUID(),
                 "SIN-2026-00077", "CTR-1", "claire", "Claire Martin", "Vol", "DECLARE", true, null, null));
+
+        // When : Kafka livre le message deux fois
         evenements.traiterSinistre(message);
         evenements.traiterSinistre(message);
 
+        // Then
         mvc.perform(get(NOTIFICATIONS).with(assure("claire")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].titre").value("Déclaration SIN-2026-00077 reçue"))
@@ -70,11 +74,15 @@ class CommunicationIT {
         mvc.perform(get(NOTIFICATIONS).with(gestionnaire())).andExpect(jsonPath("$", hasSize(1)));
         mvc.perform(get(NOTIFICATIONS).with(assure("karim"))).andExpect(jsonPath("$", hasSize(0)));
 
+        // When
         // Claire lit les siennes ; celles des gestionnaires restent non lues
         mvc.perform(post(NOTIFICATIONS + "/lecture").with(assure("claire"))).andExpect(status().isNoContent());
+
+        // Then
         mvc.perform(get(NOTIFICATIONS).with(assure("claire"))).andExpect(jsonPath("$[0].lue").value(true));
         mvc.perform(get(NOTIFICATIONS).with(gestionnaire())).andExpect(jsonPath("$[0].lue").value(false));
 
+        // When / Then : questions au chatbot
         demander("Où en est SIN-2026-00077 ?", assure("claire")).andExpect(jsonPath("$.intention").value("DOSSIER"))
                 .andExpect(jsonPath("$.texte", containsString("en attente d'un gestionnaire")));
         demander("Où en est mon sinistre ?", assure("claire"))
@@ -86,9 +94,11 @@ class CommunicationIT {
     @Test
     @DisplayName("Le journal est réservé aux gestionnaires, filtré par topic, et masque le code de signature")
     void journal() throws Exception {
+        // Given
         evenements.traiterDemande(message(Topics.NOTIFICATIONS, "CODE_SIGNATURE",
                 new DemandeNotification("paul", "Code de signature : 482913", "Saisissez ce code.", "/contrats/1")));
 
+        // When / Then
         mvc.perform(get(JOURNAL).with(assure("paul"))).andExpect(status().isForbidden());
         mvc.perform(get(JOURNAL).param("topic", Topics.NOTIFICATIONS).with(gestionnaire()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
@@ -103,6 +113,7 @@ class CommunicationIT {
     @Test
     @DisplayName("401 sans passer par Kong, 400 pour une question vide")
     void acces() throws Exception {
+        // When / Then
         mvc.perform(get(NOTIFICATIONS)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/communication/chatbot").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"question\":\" \"}")).andExpect(status().isBadRequest());

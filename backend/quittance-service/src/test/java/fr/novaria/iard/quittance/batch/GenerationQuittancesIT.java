@@ -56,6 +56,7 @@ class GenerationQuittancesIT {
 
     @BeforeEach
     void portefeuille() {
+        // Given : commun à tous les tests, 5 000 contrats et aucune quittance
         jdbc.execute("truncate appel_cotisation, quittance, contrat_a_facturer");
         contrats.ajouterContratsFictifs(5000);
     }
@@ -63,18 +64,23 @@ class GenerationQuittancesIT {
     @Test
     @DisplayName("Retry : une erreur passagère est rejouée sans perte ni doublon")
     void erreurPassagere() {
+        // When
         ExecutionDto e = executer(IncidentSimule.ERREUR_PASSAGERE, "COMPLETED");
 
+        // Then
         assertThat(e.nouveauxEssais()).isEqualTo(1);
         assertThat(e.anomalies()).isEqualTo(5);
         assertThat(e.lus()).isEqualTo(5000);
         assertThat(e.creees()).isEqualTo(compter("quittance")).isEqualTo(compter("appel_cotisation"));
+
+        // When / Then : une relance ne crée rien
         assertThat(executer().creees()).isZero();
     }
 
     @Test
     @DisplayName("Reprise manuelle : repart du 5e lot, et une seule fois")
     void repriseApresPanne() {
+        // Given : un batch arrêté au 5e lot
         ExecutionDto echec = executer(IncidentSimule.PANNE, "FAILED");
         long avant = compter("quittance");
 
@@ -82,8 +88,10 @@ class GenerationQuittancesIT {
         assertThat(echec.reprenable()).isTrue();
         assertThat(echec.cause()).isEqualTo("Panne simulée au 5e lot");
 
+        // When
         ExecutionDto reprise = attendre(traitements.reprendre(echec.id()).execution(), "COMPLETED");
 
+        // Then
         assertThat(reprise.lus()).isEqualTo(3000); // les 4 premiers lots de 500 ne sont pas relus
         assertThat(reprise.reprise()).isTrue();
         assertThat(avant + reprise.creees()).isEqualTo(compter("quittance"));
@@ -95,6 +103,7 @@ class GenerationQuittancesIT {
     @Test
     @DisplayName("Arrêt brutal : l'exécution abandonnée est clôturée puis reprise automatiquement")
     void repriseApresArretBrutal() {
+        // Given : un batch dont le service a été tué
         long id = executer(IncidentSimule.PANNE, "FAILED").id();
         // État laissé en base par un service tué en plein traitement
         LocalDateTime ilYaDixMinutes = LocalDateTime.now().minusMinutes(10);
@@ -103,11 +112,15 @@ class GenerationQuittancesIT {
                     + "end_time = null, last_updated = ?, create_time = ? where job_execution_id = ?",
                     ilYaDixMinutes, ilYaDixMinutes, id);
         }
+
+        // When / Then : un nouveau lancement est refusé
         assertThatThrownBy(() -> traitements.genererQuittances(YearMonth.now(), IncidentSimule.AUCUN))
                 .isInstanceOf(RegleMetierException.class);
 
+        // When
         traitements.reprendreInterrompues();
 
+        // Then
         assertThat(derniere(id).statut()).isEqualTo("FAILED");
         long suivante = suivi.dernieresExecutions().getFirst().id();
         assertThat(suivante).isGreaterThan(id);
@@ -118,9 +131,11 @@ class GenerationQuittancesIT {
     @Test
     @DisplayName("5 000 contrats : anomalies ignorées, et aucun doublon si le traitement est relancé")
     void volumeEtIdempotence() {
+        // When
         ExecutionDto premiere = executer();
         long quittances = compter("quittance");
 
+        // Then
         assertThat(premiere.lus()).isEqualTo(5000);
         assertThat(premiere.anomalies()).isEqualTo(5);
         assertThat(premiere.creees()).isEqualTo(quittances).isPositive();
@@ -130,8 +145,10 @@ class GenerationQuittancesIT {
         BigDecimal total = jdbc.queryForObject("select sum(montant) from quittance", BigDecimal.class);
         assertThat(premiere.montant()).isEqualByComparingTo(total).isPositive();
 
+        // When
         ExecutionDto seconde = executer();
 
+        // Then
         assertThat(seconde.creees()).isZero();
         assertThat(seconde.montant()).isEqualByComparingTo(total);
         assertThat(compter("quittance")).isEqualTo(quittances);
@@ -140,12 +157,15 @@ class GenerationQuittancesIT {
     @Test
     @DisplayName("Relances : la quittance en retard avance d'une étape, celle du jour n'est pas lue")
     void relances() {
+        // Given
         LocalDate jour = LocalDate.now();
         UUID enRetard = enregistrer(jour.minusDays(11));
         UUID recente = enregistrer(jour);
 
+        // When
         ExecutionDto relance = attendre(traitements.relancerImpayes(jour).execution(), "COMPLETED");
 
+        // Then
         assertThat(relance.lus()).isEqualTo(1);
         assertThat(relance.ecrits()).isEqualTo(1);
         assertThat(quittances.findById(enRetard).orElseThrow().getStatut()).isEqualTo(StatutQuittance.MISE_EN_DEMEURE);

@@ -72,6 +72,7 @@ class SinistreKafkaIT {
     @Test
     @DisplayName("Suspension puis paiement reçus par Kafka : le sinistre survenu entre les deux reste non garanti")
     void sinistrePendantUneSuspensionPassee() {
+        // Given : un contrat suspendu, puis payé
         UUID id = UUID.randomUUID();
         LocalDate jour = LocalDate.now();
         envoyer("CONTRAT_SUSPENDU", contrat(id, jour.minusDays(5)), Instant.now().minusSeconds(60));
@@ -79,6 +80,7 @@ class SinistreKafkaIT {
         await().atMost(ATTENTE).until(() -> contrats.findById(id)
                 .filter(c -> c.getSuspenduDepuis() == null).isPresent());
 
+        // When / Then
         assertThat(declarer(id, jour.minusDays(2)).resume().garantieAcquise()).isFalse();
         assertThat(declarer(id, jour.minusDays(8)).resume().garantieAcquise()).isTrue();
     }
@@ -103,15 +105,21 @@ class SinistreKafkaIT {
     @Test
     @DisplayName("Contrat reçu par Kafka, puis déclaration publiée ; un message illisible part en DLT")
     void chaineComplete() {
+        // Given
         UUID contratId = UUID.randomUUID();
+
+        // When : un message illisible, puis un message valide
         kafka.send(Topics.CONTRATS, contratId.toString(), "{illisible".getBytes(StandardCharsets.UTF_8));
         envoyer("CONTRAT_SOUSCRIT", contrat(contratId, null), Instant.now());
 
+        // Then
         // Le message valide, placé derrière le message illisible sur la même partition, est bien traité
         await().atMost(ATTENTE).until(() -> contrats.existsById(contratId));
 
+        // When
         declarer(contratId, LocalDate.now());
 
+        // Then
         try (var avro = new EvenementDeserializer(); var consommateur = new KafkaConsumer<String, byte[]>(Map.of(
                 "bootstrap.servers", KAFKA.getBootstrapServers(), "group.id", "test", "auto.offset.reset", "earliest",
                 "request.timeout.ms", REQUETE_MAX_MS),

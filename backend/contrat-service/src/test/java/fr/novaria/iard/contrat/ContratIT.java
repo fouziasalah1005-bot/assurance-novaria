@@ -59,20 +59,29 @@ class ContratIT {
     @Test
     @DisplayName("De la création du contrat à sa signature, avec publication de l'évènement CONTRAT_SOUSCRIT")
     void parcoursComplet() throws Exception {
+        // Given
         String demande = """
                 {"devisId":"%s","produit":"HABITATION","formule":"CONFORT","libelleFormule":"Confort",
                  "garanties":["VOL","INCENDIE"],"franchise":200,"fractionnement":"MENSUEL","objetAssure":"Appartement",
                  "primeTtc":245.64,"montantEcheance":20.47,"ibanFin":"0189","dateEffet":"%s"}"""
                 .formatted(UUID.randomUUID(), LocalDate.now());
+
+        // When : la demande est envoyée deux fois
         String contratId = JsonPath.read(creer(demande), "$.id");
         long messages = outbox.count();
+
+        // Then
         assertThat(creer(demande)).as("second appel pour le même devis : même contrat").contains(contratId);
         assertThat(outbox.count()).as("pas de second code envoyé").isEqualTo(messages);
 
+        // Given : le code reçu par l'assurée
         Matcher code = Pattern.compile("Code de signature : (\\d{6})").matcher(dernierMessage().getContenu());
         assertThat(code.find()).isTrue();
+
+        // When
         mvc.perform(post("/api/contrats/{id}/signature", contratId).with(assure("claire"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code.group(1) + "\"}"))
+                // Then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statut").value("ACTIF"))
                 .andExpect(jsonPath("$.libelleFormule").value("Confort"))
@@ -81,6 +90,7 @@ class ContratIT {
                 .andExpect(jsonPath("$.renonciationPossible").value(true));
         assertThat(dernierMessage().getContenu()).contains("CONTRAT_SOUSCRIT");
 
+        // When / Then
         // Un autre assuré ne voit pas ce contrat ; un gestionnaire, si
         mvc.perform(get("/api/contrats/{id}", contratId).with(assure("karim"))).andExpect(status().isNotFound());
         mvc.perform(get("/api/contrats").with(assure("karim"))).andExpect(jsonPath("$.content", hasSize(0)));
@@ -91,6 +101,7 @@ class ContratIT {
     @Test
     @DisplayName("Sécurité : 401 si l'appel ne vient pas de Kong, 403 si le rôle est insuffisant")
     void securite() throws Exception {
+        // When / Then
         mvc.perform(get("/api/contrats")).andExpect(status().isUnauthorized());
         mvc.perform(post("/interne/contrats").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
@@ -105,6 +116,7 @@ class ContratIT {
     @Test
     @DisplayName("Recherche, indicateurs, nouveau code puis clôture automatique à la date de fin")
     void vieDuContrat() throws Exception {
+        // Given
         String demande = """
                 {"devisId":"%s","produit":"AUTO","formule":"TIERS","libelleFormule":"Au tiers",
                  "garanties":["RESPONSABILITE_CIVILE"],"franchise":300,"fractionnement":"ANNUEL","objetAssure":"Clio bleue",
@@ -112,6 +124,7 @@ class ContratIT {
                 .formatted(UUID.randomUUID(), LocalDate.now());
         UUID id = UUID.fromString(JsonPath.read(creer(demande), "$.id"));
 
+        // When / Then
         // La recherche ignore la casse et combine les filtres
         mvc.perform(get("/api/contrats").param("texte", " CLIO ").param("produit", "AUTO")
                         .param("statut", "EN_ATTENTE_SIGNATURE").with(role("sophie", "GESTIONNAIRE")))
@@ -121,18 +134,24 @@ class ContratIT {
         mvc.perform(get("/api/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE")))
                 .andExpect(jsonPath("$[?(@.produit == 'AUTO')].nombre").value(1));
 
+        // When / Then : nouveau code, puis renonciation avant signature
         mvc.perform(post("/api/contrats/{id}/code-signature", id).with(assure("claire"))).andExpect(status().isAccepted());
         assertThat(dernierMessage().getContenu()).contains("CODE_SIGNATURE");
         mvc.perform(post("/api/contrats/{id}/renonciation", id).with(assure("claire")))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RENONCIATION_IMPOSSIBLE"));
 
+        // Given
         // Résiliation programmée arrivée à échéance : le traitement quotidien clôt le contrat
         Contrat contrat = contrats.findById(id).orElseThrow();
         contrat.setStatut(StatutContrat.ACTIF);
         contrat.setDateFin(LocalDate.now().minusDays(1));
         contrats.save(contrat);
+
+        // When
         service.cloturerContratsEchus();
+
+        // Then
         assertThat(contrats.findById(id).orElseThrow().getStatut()).isEqualTo(StatutContrat.RESILIE);
         assertThat(dernierMessage().getContenu()).contains("CONTRAT_CLOTURE");
     }

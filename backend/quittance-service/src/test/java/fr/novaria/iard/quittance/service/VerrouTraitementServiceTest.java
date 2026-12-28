@@ -30,14 +30,17 @@ class VerrouTraitementServiceTest {
     @Test
     @DisplayName("Verrou pris par un autre pod : rien n'est lancé, et son verrou n'est pas retiré")
     void dejaPris() {
+        // Given : un autre pod détient le verrou
         when(verrous.prendre(eq("job"), any(), anyInt())).thenReturn(0);
         AtomicBoolean lance = new AtomicBoolean();
 
+        // When / Then
         assertThatThrownBy(() -> service.exclusivement("job", () -> {
             lance.set(true);
             return null;
         })).isInstanceOf(TraitementImpossibleException.class);
 
+        // Then
         assertThat(lance).isFalse();
         verify(verrous, never()).liberer(any(), any());
     }
@@ -45,12 +48,15 @@ class VerrouTraitementServiceTest {
     @Test
     @DisplayName("Le verrou est rendu même si le lancement échoue")
     void renduApresErreur() {
+        // Given : le verrou est obtenu
         when(verrous.prendre(eq("job"), any(), anyInt())).thenReturn(1);
 
+        // When / Then : le lancement échoue
         assertThatThrownBy(() -> service.exclusivement("job", () -> {
             throw new IllegalStateException("base indisponible");
         })).isInstanceOf(IllegalStateException.class);
 
+        // Then
         verify(verrous).liberer(eq("job"), any());
     }
 }

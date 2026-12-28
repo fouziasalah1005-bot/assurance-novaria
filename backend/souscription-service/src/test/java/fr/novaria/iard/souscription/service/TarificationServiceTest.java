@@ -35,8 +35,10 @@ class TarificationServiceTest {
     @Test
     @DisplayName("Conducteur expérimenté au bonus 0,50 : la prime de base est divisée par deux")
     void bonusMaximal() {
+        // When
         TarifDto tarif = service.calculer(auto(Formule.TIERS, 6, JOUR.minusYears(10), "0.50", 0, false));
 
+        // Then
         // 320 € x 0,50 = 160 € HT, + 18 % de taxes
         assertThat(tarif.primeHt()).isEqualByComparingTo("160.00");
         assertThat(tarif.primeTtc()).isEqualByComparingTo("188.80");
@@ -46,6 +48,7 @@ class TarificationServiceTest {
     @CsvSource({"3, 2.00", "11, 2.00", "12, 1.50", "24, 1.25", "36, 1.00", "120, 1.00"})
     @DisplayName("Surprime novice : 100 % la première année puis dégressive")
     void surprimeNovice(int mois, BigDecimal attendu) {
+        // When / Then
         assertThat(TarificationService.surprimeNovice(JOUR.minusMonths(mois), JOUR)).isEqualByComparingTo(attendu);
     }
 
@@ -56,8 +59,10 @@ class TarificationServiceTest {
             "1.00, 0, true, RESILIE_NON_PAIEMENT"})
     @DisplayName("Risques auto refusés")
     void refus(String crm, int sinistres, boolean nonPaiement, String code) {
+        // Given
         DemandeTarifDto demande = auto(Formule.TIERS, 6, JOUR.minusYears(10), crm, sinistres, nonPaiement);
 
+        // When / Then
         assertThatThrownBy(() -> service.calculer(demande))
                 .isInstanceOfSatisfying(RegleMetierException.class, e -> assertThat(e.getCode()).isEqualTo(code));
     }
@@ -65,6 +70,7 @@ class TarificationServiceTest {
     @Test
     @DisplayName("Un malus de 1,50 exactement reste accepté")
     void malusLimite() {
+        // When / Then
         assertThat(service.calculer(auto(Formule.TIERS, 6, JOUR.minusYears(10), "1.50", 2, false)).primeHt())
                 .isEqualByComparingTo("480.00");
     }
@@ -73,9 +79,13 @@ class TarificationServiceTest {
     @EnumSource(Fractionnement.class)
     @DisplayName("La somme des échéances est égale à la prime annuelle, quel que soit le fractionnement")
     void echeances(Fractionnement fractionnement) {
+        // Given
         DemandeTarifDto base = auto(Formule.TOUS_RISQUES, 9, JOUR.minusYears(2), "0.85", 0, false);
+
+        // When
         TarifDto tarif = service.calculer(new DemandeTarifDto(base.produit(), base.formule(), fractionnement, base.auto(), null));
 
+        // Then
         assertThat(tarif.montantEcheance().multiply(BigDecimal.valueOf(tarif.echeancesParAn())))
                 .isEqualByComparingTo(tarif.primeTtc());
         assertThat(tarif.primeHt().add(tarif.taxes())).isEqualByComparingTo(tarif.primeTtc());
@@ -84,8 +94,10 @@ class TarificationServiceTest {
     @Test
     @DisplayName("Le détail du prix explique l'intégralité de la prime hors taxes")
     void detailCoherent() {
+        // When
         TarifDto tarif = service.calculer(auto(Formule.TOUS_RISQUES, 9, JOUR.minusYears(2), "0.85", 0, false));
 
+        // Then
         assertThat(tarif.detail().stream().map(LigneTarifDto::impact).reduce(BigDecimal.ZERO, BigDecimal::add))
                 .isEqualByComparingTo(tarif.primeHt());
     }
@@ -93,9 +105,14 @@ class TarificationServiceTest {
     @Test
     @DisplayName("Habitation : une alarme réduit la prime, plus de 300 m² impose une étude")
     void habitation() {
+        // When / Then : même logement, avec puis sans alarme
         assertThat(service.calculer(habitation(70, true)).primeTtc())
                 .isLessThan(service.calculer(habitation(70, false)).primeTtc());
+
+        // Given
         DemandeTarifDto tropGrand = habitation(301, false);
+
+        // When / Then
         assertThatThrownBy(() -> service.calculer(tropGrand)).hasMessageContaining("300 m²");
     }
 

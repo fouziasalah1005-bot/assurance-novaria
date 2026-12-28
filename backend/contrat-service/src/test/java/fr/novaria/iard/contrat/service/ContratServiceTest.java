@@ -65,6 +65,7 @@ class ContratServiceTest {
 
     @BeforeEach
     void preparer() {
+        // Given : commun à tous les tests, un contrat actif depuis 3 mois
         service = new ContratService(contrats, signature, new CycleVieContratService(), new ContratMapper(), publicateur,
                 Clock.fixed(AUJOURDHUI.atTime(9, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
         contrat = actifDepuis(AUJOURDHUI.minusMonths(3));
@@ -74,13 +75,19 @@ class ContratServiceTest {
     @Test
     @DisplayName("Impayé : suspension, puis rétablissement après paiement, chacun publié une seule fois")
     void suspensionPuisRegularisation() {
+        // When : l'impayé est signalé deux fois
         appliquer("GARANTIES_SUSPENDUES");
         appliquer("GARANTIES_SUSPENDUES");
+
+        // Then
         assertThat(contrat.getStatut()).isEqualTo(StatutContrat.SUSPENDU);
         assertThat(contrat.getSuspenduDepuis()).isEqualTo(AUJOURDHUI);
         assertThat(publie("CONTRAT_SUSPENDU").suspenduDepuis()).isEqualTo(AUJOURDHUI);
 
+        // When : l'impayé est réglé
         appliquer("IMPAYES_REGULARISES");
+
+        // Then
         assertThat(contrat.getStatut()).isEqualTo(StatutContrat.ACTIF);
         assertThat(publie("CONTRAT_REACTIVE").statut()).isEqualTo("ACTIF");
         verifyNoMoreInteractions(publicateur);
@@ -89,8 +96,13 @@ class ContratServiceTest {
     @Test
     @DisplayName("Un contrat suspendu et toujours impayé est résilié pour non-paiement")
     void resiliationPourImpaye() {
+        // Given
         contrat.setStatut(StatutContrat.SUSPENDU);
+
+        // When
         appliquer("RESILIATION_IMPAYE");
+
+        // Then
         assertThat(contrat.getStatut()).isEqualTo(StatutContrat.RESILIE);
         assertThat(publie("CONTRAT_RESILIE").motif()).isEqualTo("NON_PAIEMENT");
     }
@@ -99,7 +111,10 @@ class ContratServiceTest {
     @ValueSource(strings = {"RESILIATION_IMPAYE", "IMPAYES_REGULARISES", "QUITTANCE_EMISE", "QUITTANCE_PAYEE"})
     @DisplayName("Un contrat actif n'est ni résilié pour impayé ni republié sans raison")
     void contratActifInchange(String type) {
+        // When
         appliquer(type);
+
+        // Then
         assertThat(contrat.getStatut()).isEqualTo(StatutContrat.ACTIF);
         verifyNoInteractions(publicateur);
     }
@@ -107,15 +122,21 @@ class ContratServiceTest {
     @Test
     @DisplayName("Une quittance d'un contrat inconnu est ignorée sans erreur")
     void contratInconnu() {
+        // When
         service.appliquerQuittance("GARANTIES_SUSPENDUES", quittance(UUID.randomUUID()));
+
+        // Then
         verifyNoInteractions(publicateur);
     }
 
     @Test
     @DisplayName("Assuré : résiliation refusée avant un an, et rien n'est publié")
     void resiliationTropTot() {
+        // When / Then : le contrat n'a que 3 mois
         UUID id = contrat.getId();
         assertThatThrownBy(() -> service.resilier(id, CLAIRE)).isInstanceOf(ActionContratImpossibleException.class);
+
+        // Then
         assertThat(contrat.getStatut()).isEqualTo(StatutContrat.ACTIF);
         verifyNoInteractions(publicateur);
     }
@@ -123,8 +144,13 @@ class ContratServiceTest {
     @Test
     @DisplayName("Assuré : après un an, le contrat couvre encore pendant un mois de préavis")
     void resiliationParLAssure() {
+        // Given : un contrat d'un an
         contrat.setDateEffet(AUJOURDHUI.minusYears(1));
+
+        // When
         ContratDto resultat = service.resilier(contrat.getId(), CLAIRE);
+
+        // Then
         assertThat(resultat.statut()).isEqualTo(StatutContrat.ACTIF);
         assertThat(resultat.dateFin()).isEqualTo(AUJOURDHUI.plusMonths(1));
         assertThat(publie("CONTRAT_RESILIE").motif()).isEqualTo("RESILIATION_INFRA_ANNUELLE");
@@ -133,7 +159,10 @@ class ContratServiceTest {
     @Test
     @DisplayName("Gestionnaire : résiliation immédiate, sans attendre un an")
     void resiliationParLAssureur() {
+        // When
         ContratDto resultat = service.resilier(contrat.getId(), SOPHIE);
+
+        // Then
         assertThat(resultat.statut()).isEqualTo(StatutContrat.RESILIE);
         assertThat(resultat.motifFin()).isEqualTo(MotifFin.DECISION_ASSUREUR);
         assertThat(resultat.dateFin()).isEqualTo(AUJOURDHUI);
@@ -142,7 +171,10 @@ class ContratServiceTest {
     @Test
     @DisplayName("Renonciation dans les 14 jours : le contrat prend fin le jour même")
     void renonciation() {
+        // Given : un contrat signé il y a 5 jours
         contrat.setSigneLe(Instant.parse("2026-06-10T09:00:00Z"));
+
+        // When / Then
         assertThat(service.renoncer(contrat.getId(), CLAIRE).statut()).isEqualTo(StatutContrat.RESILIE);
         assertThat(publie("CONTRAT_RESILIE").motif()).isEqualTo("RENONCIATION");
     }
@@ -150,25 +182,31 @@ class ContratServiceTest {
     @Test
     @DisplayName("Le contrat d'un autre assuré est introuvable, quelle que soit l'action")
     void contratDAutrui() {
+        // When / Then : Karim essaie chaque action sur le contrat de Claire
         UUID id = contrat.getId();
         assertThatThrownBy(() -> service.consulter(id, KARIM)).isInstanceOf(RessourceIntrouvableException.class);
         assertThatThrownBy(() -> service.resilier(id, KARIM)).isInstanceOf(RessourceIntrouvableException.class);
         assertThatThrownBy(() -> service.renoncer(id, KARIM)).isInstanceOf(RessourceIntrouvableException.class);
         assertThatThrownBy(() -> service.signer(id, "123456", KARIM)).isInstanceOf(RessourceIntrouvableException.class);
         assertThatThrownBy(() -> service.renvoyerCode(id, KARIM)).isInstanceOf(RessourceIntrouvableException.class);
+
+        // Then
         verifyNoInteractions(publicateur, signature);
     }
 
     @Test
     @DisplayName("Clôture quotidienne : seul un contrat arrivé à sa date de fin est clos et publié")
     void cloture() {
+        // Given : un contrat fini aujourd'hui, un autre qui finit demain
         Contrat encoreCouvert = actifDepuis(AUJOURDHUI.minusYears(2));
         encoreCouvert.setDateFin(AUJOURDHUI.plusDays(1));
         contrat.setDateFin(AUJOURDHUI);
         when(contrats.aCloturer(AUJOURDHUI)).thenReturn(List.of(contrat, encoreCouvert));
 
+        // When
         service.cloturerContratsEchus();
 
+        // Then
         assertThat(contrat.getStatut()).isEqualTo(StatutContrat.RESILIE);
         assertThat(encoreCouvert.getStatut()).isEqualTo(StatutContrat.ACTIF);
         verify(publicateur).publier(eq(Topics.CONTRATS), eq("CONTRAT_CLOTURE"), eq(contrat.getId().toString()), any());
