@@ -4,6 +4,7 @@ import fr.novaria.iard.commun.exception.RessourceIntrouvableException;
 import fr.novaria.iard.quittance.batch.config.GenerationQuittancesConfiguration;
 import fr.novaria.iard.quittance.batch.config.RelancesImpayesConfiguration;
 import fr.novaria.iard.quittance.batch.writer.IncidentSimuleWriter;
+import fr.novaria.iard.quittance.dto.EtatTraitementDto;
 import fr.novaria.iard.quittance.dto.LancementDto;
 import fr.novaria.iard.quittance.enums.IncidentSimule;
 import fr.novaria.iard.quittance.exception.TraitementImpossibleException;
@@ -48,6 +49,7 @@ public class TraitementService {
     private final Job generation;
     private final Job relances;
     private final SuiviTraitementService suivi;
+    private final VerrouTraitementService verrou;
     private final Clock horloge;
     private final Duration delaiInactivite;
     private final boolean demo;
@@ -55,7 +57,8 @@ public class TraitementService {
     public TraitementService(@Qualifier("lanceurAsynchrone") JobLauncher lanceur, JobExplorer historique,
                              JobRepository depot, @Qualifier(GenerationQuittancesConfiguration.NOM) Job generation,
                              @Qualifier(RelancesImpayesConfiguration.NOM) Job relances, SuiviTraitementService suivi,
-                             Clock horloge, @Value("${iard.traitements.delai-inactivite}") Duration delaiInactivite,
+                             VerrouTraitementService verrou, Clock horloge,
+                             @Value("${iard.traitements.delai-inactivite}") Duration delaiInactivite,
                              @Value("${iard.demo:false}") boolean demo) {
         this.lanceur = lanceur;
         this.historique = historique;
@@ -63,6 +66,7 @@ public class TraitementService {
         this.generation = generation;
         this.relances = relances;
         this.suivi = suivi;
+        this.verrou = verrou;
         this.horloge = horloge;
         this.delaiInactivite = delaiInactivite;
         this.demo = demo;
@@ -74,25 +78,40 @@ public class TraitementService {
             throw new TraitementImpossibleException("SIMULATION_INTERDITE",
                     "La simulation d'incident est réservée à la démonstration.");
         }
-        refuserSiEnCours(generation);
-        return new LancementDto(executer(generation, parametresGeneration(periode)
+        return lancer(generation, parametresGeneration(periode)
                 .addString(IncidentSimuleWriter.PARAMETRE, incident.name(), false)
-                .addLong("lancement", horloge.millis()).toJobParameters()));
+                .addLong("lancement", horloge.millis()).toJobParameters());
     }
 
     public LancementDto relancerImpayes(LocalDate date) {
-        refuserSiEnCours(relances);
-        return new LancementDto(executer(relances, new JobParametersBuilder().addLocalDate("date", date)
-                .addLong("lancement", horloge.millis()).toJobParameters()));
+        return lancer(relances, new JobParametersBuilder().addLocalDate("date", date)
+                .addLong("lancement", horloge.millis()).toJobParameters());
     }
 
-    /** Lancement planifié : les paramètres identifient l'instance, donc un seul réplica l'exécute. */
-    public void genererMoisSuivant() {
-        executer(generation, parametresGeneration(YearMonth.now(horloge).plusMonths(1)).toJobParameters());
+    /** Lancement planifié du mois demandé, ou du mois suivant. Appelable plusieurs fois, depuis n'importe quel pod. */
+    public EtatTraitementDto planifierGeneration(YearMonth periode) {
+        YearMonth mois = periode == null ? YearMonth.now(horloge).plusMonths(1) : periode;
+        return planifier(generation, parametresGeneration(mois).toJobParameters());
     }
 
-    public void relancerImpayesDuJour() {
-        executer(relances, new JobParametersBuilder().addLocalDate("date", LocalDate.now(horloge)).toJobParameters());
+    public EtatTraitementDto planifierRelances(LocalDate date) {
+        LocalDate jour = date == null ? LocalDate.now(horloge) : date;
+        return planifier(relances, new JobParametersBuilder().addLocalDate("date", jour).toJobParameters());
+    }
+
+    /**
+     * Sans horodatage, les paramètres désignent toujours la même instance : en cours ou réussie, on renvoie son état ;
+     * en échec, Spring Batch la reprend au dernier lot validé.
+     */
+    private EtatTraitementDto planifier(Job traitement, JobParameters parametres) {
+        return verrou.exclusivement(traitement.getName(), () -> {
+            JobExecution derniere = depot.getLastJobExecution(traitement.getName(), parametres);
+            if (derniere != null && (derniere.getStatus().isRunning() || derniere.getStatus() == BatchStatus.COMPLETED)) {
+                return suivi.etat(derniere.getId());
+            }
+            refuserSiEnCours(traitement);
+            return suivi.etat(executer(traitement, parametres));
+        });
     }
 
     /** Mêmes paramètres, donc même instance : Spring Batch repart du dernier lot validé. */
@@ -106,8 +125,14 @@ public class TraitementService {
                     "Seule la dernière exécution en échec d'un traitement peut être reprise.");
         }
         Job traitement = echec.getJobInstance().getJobName().equals(generation.getName()) ? generation : relances;
-        refuserSiEnCours(traitement);
-        return new LancementDto(executer(traitement, identifiants(echec)));
+        return lancer(traitement, identifiants(echec));
+    }
+
+    private LancementDto lancer(Job traitement, JobParameters parametres) {
+        return verrou.exclusivement(traitement.getName(), () -> {
+            refuserSiEnCours(traitement);
+            return new LancementDto(executer(traitement, parametres));
+        });
     }
 
     /**
@@ -115,14 +140,29 @@ public class TraitementService {
      * On se fie à l'absence de lot validé, et non au démarrage : un autre réplica peut être en train de travailler.
      */
     public void reprendreInterrompues() {
-        LocalDateTime limite = maintenant().minus(delaiInactivite);
         for (Job traitement : List.of(generation, relances)) {
-            for (JobExecution execution : historique.findRunningJobExecutions(traitement.getName())) {
-                if (derniereActivite(execution).isBefore(limite)) {
-                    reprendreInterrompue(traitement, execution);
-                }
+            if (!interrompues(traitement).isEmpty()) {
+                reprendreInterrompues(traitement);
             }
         }
+    }
+
+    /** Relue sous verrou : si un autre pod vient de s'en charger, la liste est vide. */
+    private void reprendreInterrompues(Job traitement) {
+        try {
+            verrou.exclusivement(traitement.getName(), () -> {
+                interrompues(traitement).forEach(execution -> reprendreInterrompue(traitement, execution));
+                return null;
+            });
+        } catch (TraitementImpossibleException e) {
+            log.info("Reprise de {} déjà prise en charge par un autre pod", traitement.getName());
+        }
+    }
+
+    private List<JobExecution> interrompues(Job traitement) {
+        LocalDateTime limite = maintenant().minus(delaiInactivite);
+        return historique.findRunningJobExecutions(traitement.getName()).stream()
+                .filter(execution -> derniereActivite(execution).isBefore(limite)).toList();
     }
 
     private void reprendreInterrompue(Job traitement, JobExecution execution) {
@@ -136,7 +176,7 @@ public class TraitementService {
                         EXECUTIONS_MAX);
             }
         } catch (RuntimeException e) {
-            // Un autre réplica a pu s'en charger au même moment
+            // Le pod lent, et non arrêté, a pu valider un lot au même moment
             log.warn("Reprise automatique de l'exécution {} abandonnée : {}", execution.getId(), e.getMessage());
         }
     }
@@ -161,8 +201,7 @@ public class TraitementService {
         try {
             return lanceur.run(traitement, parametres).getId();
         } catch (JobInstanceAlreadyCompleteException | JobExecutionAlreadyRunningException e) {
-            log.info("Traitement {} déjà pris en charge par un autre réplica", traitement.getName());
-            return -1;
+            throw TraitementImpossibleException.enCours();
         } catch (Exception e) {
             throw new IllegalStateException("Lancement impossible : " + traitement.getName(), e);
         }
@@ -170,8 +209,7 @@ public class TraitementService {
 
     private void refuserSiEnCours(Job traitement) {
         if (!historique.findRunningJobExecutions(traitement.getName()).isEmpty()) {
-            throw new TraitementImpossibleException("TRAITEMENT_EN_COURS",
-                    "Ce traitement est déjà en cours d'exécution.");
+            throw TraitementImpossibleException.enCours();
         }
     }
 

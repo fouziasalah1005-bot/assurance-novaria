@@ -7,6 +7,7 @@ resources:
   - contrat-service.yaml
   - sinistre-service.yaml
   - quittance-service.yaml
+  - quittance-cronjobs.yaml
   - communication-service.yaml
   - frontend.yaml
   - kong.yaml
@@ -18,6 +19,8 @@ configMapGenerator:
     files:
       - ../../infra/kong/plugins/keycloak-jwt/handler.lua
       - ../../infra/kong/plugins/keycloak-jwt/schema.lua
+  - name: traitements-scripts
+    files: [lancer-traitement.sh]
   - name: iard-config
     literals:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
@@ -28,5 +31,8 @@ configMapGenerator:
       - CONTRAT_SERVICE_URL=http://contrat-service:8081
       - OIDC_EMETTEUR=http://iard.localhost/auth/realms/iard
       - DEMO_DONNEES=false
+      # Horaires internes désactivés : les CronJobs les remplacent
+      - "CRON_GENERATION=-"
+      - "CRON_RELANCES=-"
 labels:
   - pairs: { app.kubernetes.io/part-of: iard }

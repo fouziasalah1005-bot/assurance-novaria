@@ -1,9 +1,12 @@
 package fr.novaria.iard.quittance.service;
 
+import fr.novaria.iard.commun.exception.RessourceIntrouvableException;
 import fr.novaria.iard.quittance.batch.config.GenerationQuittancesConfiguration;
 import fr.novaria.iard.quittance.batch.config.RelancesImpayesConfiguration;
+import fr.novaria.iard.quittance.dto.EtatTraitementDto;
 import fr.novaria.iard.quittance.dto.ExecutionDto;
 import fr.novaria.iard.quittance.dto.SuiviTraitementsDto;
+import fr.novaria.iard.quittance.enums.EtatTraitement;
 import fr.novaria.iard.quittance.mapper.ExecutionMapper;
 import fr.novaria.iard.quittance.repository.ContratAFacturerRepository;
 import java.util.Collection;
@@ -40,6 +43,21 @@ public class SuiviTraitementService {
                 .limit(EXECUTIONS_AFFICHEES)
                 .map(e -> mapper.versDto(e, estUneReprise(e), reprenable(e)))
                 .toList();
+    }
+
+    /** Suit l'instance, et non une seule exécution : après l'arrêt d'un pod, la reprise porte un autre numéro. */
+    public EtatTraitementDto etat(long id) {
+        JobExecution execution = historique.getJobExecution(id);
+        if (execution == null) {
+            throw new RessourceIntrouvableException("Exécution", id);
+        }
+        JobExecution derniere = historique.getLastJobExecution(execution.getJobInstance());
+        EtatTraitement etat = switch (derniere.getStatus()) {
+            case COMPLETED -> EtatTraitement.TERMINE;
+            case STARTING, STARTED, STOPPING -> EtatTraitement.EN_COURS;
+            default -> EtatTraitement.EN_ECHEC;
+        };
+        return new EtatTraitementDto(derniere.getId(), etat);
     }
 
     /** Seule la dernière exécution d'une instance peut être reprise, et seulement si elle a échoué. */

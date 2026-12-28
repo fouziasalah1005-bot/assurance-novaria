@@ -8,4 +8,8 @@ public class TraitementImpossibleException extends RegleMetierException {
     public TraitementImpossibleException(String code, String message) {
         super(code, message);
     }
+
+    public static TraitementImpossibleException enCours() {
+        return new TraitementImpossibleException("TRAITEMENT_EN_COURS", "Ce traitement est déjà en cours d'exécution.");
+    }
 }

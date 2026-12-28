@@ -497,6 +497,29 @@ public void publier(String topic, String type, String cle, Object donnees) {`,
     metier: 'Chaque mois, il faut appeler les cotisations de tout le portefeuille. Un oubli fait perdre de l’argent, un doublon provoque une réclamation.',
     technique: 'Un job, deux steps : génération par chunks de 500 (reader, processor, writer), puis bilan par tasklet. Retry sur erreur passagère, skip sur anomalie, reprise grâce au JobRepository.',
     technologies: ['Spring Batch', 'JDBC', 'PostgreSQL'],
+    notions: [
+      { terme: 'Job', role: 'Le traitement complet : une ou plusieurs steps, dans un ordre donné.', cas: 'Les quittances de janvier : générer, puis calculer le total.' },
+      { terme: 'Step', role: 'Une étape du job, avec son statut et ses compteurs.', cas: 'La génération a réussi, le bilan a échoué : seul le bilan est rejoué.' },
+      { terme: 'Chunk', role: 'Le nombre d’éléments traités puis validés dans une même transaction.', cas: '1 200 contrats donnent 3 lots : 500, 500 et 200. Une erreur dans le troisième n’annule pas les deux premiers.' },
+      { terme: 'ItemReader', role: 'Lit les données, un élément à la fois.', cas: 'Il fournit les contrats actifs un par un, chargés par pages de 500 : la mémoire reste stable avec 5 000 contrats.' },
+      { terme: 'ItemProcessor', role: 'Traite un élément : calcule, transforme ou écarte.', cas: 'Contrat trimestriel qui commence le 15 octobre : une quittance en janvier, rien en février.' },
+      { terme: 'ItemWriter', role: 'Écrit tout le lot en une fois.', cas: 'Le lot de 500 contrats donne 180 quittances : elles partent en base ensemble, avec leurs appels de cotisation.' },
+      { terme: 'Tasklet', role: 'Une action unique, sans lecture ni écriture par lots.', cas: 'Une fois les quittances créées, additionner leurs montants pour obtenir le total du mois.' },
+      { terme: 'JobLauncher', role: 'Démarre un job avec ses paramètres.', cas: 'Sophie clique sur « Lancer » : l’écran répond tout de suite et le batch continue en arrière-plan.' },
+      { terme: 'JobParameters', role: 'Les valeurs qui identifient le travail demandé.', cas: 'periode=2027-01 désigne janvier. Un lancement manuel ajoute l’heure, pour pouvoir recommencer.' },
+      { terme: 'JobInstance', role: 'Le travail logique : un job et ses paramètres.', cas: '« Les quittances de janvier 2027 » : une seule instance, même s’il faut s’y reprendre à deux fois.' },
+      { terme: 'JobExecution', role: 'Une tentative de l’instance.', cas: 'Janvier échoue à 2 h 01, puis réussit à 2 h 05 : une instance, deux exécutions.' },
+      { terme: 'StepExecution', role: 'Une tentative de step, avec ses compteurs.', cas: '5 000 lus, 5 écartés, et le reste écrit ou sans échéance : Sophie vérifie qu’aucun contrat ne manque.' },
+      { terme: 'JobRepository', role: 'La mémoire du batch, dans les tables BATCH_*.', cas: 'Le serveur redémarre en pleine nuit : la base sait quel est le dernier contrat traité.' },
+      { terme: 'Retry', role: 'Rejouer après une erreur passagère.', cas: 'Un contrat est verrouillé par une autre requête : le lot attend 200 ms, puis passe au deuxième essai.' },
+      { terme: 'Skip', role: 'Écarter une donnée fausse, sans arrêter le job.', cas: 'Un contrat a une échéance à 0 € : il est tracé pour correction, les autres sont facturés.' },
+      { terme: 'Filtre', role: 'Ne rien produire, sans que ce soit une erreur.', cas: 'Contrat annuel déjà payé en juin : rien à facturer en janvier, le processor renvoie null.' },
+      { terme: 'JobExecutionListener', role: 'Agit avant ou après le job : beforeJob et afterJob.', cas: 'Le job échoue : afterJob enregistre la cause, affichée à Sophie dans l’écran de suivi.' },
+      { terme: 'StepExecutionListener', role: 'Agit avant ou après une step : beforeStep et afterStep.', cas: 'Avant une reprise, beforeStep remet à zéro le compteur de quittances créées.' },
+      { terme: 'SkipListener', role: 'Prévenu à chaque élément écarté.', cas: 'Le numéro du contrat à 0 € est écrit dans les logs : on sait lequel corriger.' },
+      { terme: 'Idempotence', role: 'Recommencer ne change pas le résultat.', cas: 'Janvier est lancé deux fois : la contrainte unique contrat + période empêche une deuxième quittance.' },
+      { terme: 'CronJob', role: 'La ressource Kubernetes qui déclenche à heure fixe.', cas: 'Le 20 à 2 h, il appelle l’API, attend la fin du batch et passe en échec si le batch échoue.' },
+    ],
     exemples: [
       {
         titre: 'Générer les quittances du mois', acteur: 'Sophie, gestionnaire',
@@ -537,6 +560,57 @@ public void publier(String topic, String type, String cle, Object donnees) {`,
           extrait: `.retry(TransientDataAccessException.class)
 .retryLimit(PolitiqueReessai.ESSAIS_MAX)
 .backOffPolicy(PolitiqueReessai.attenteCroissante())`,
+        },
+        ecran: { libelle: 'Simuler un incident', lien: '/traitements', role: 'gestionnaire' },
+      },
+    ],
+  },
+  {
+    id: 'batch-kubernetes', titre: 'Batch planifié sur Kubernetes',
+    apport: 'Un CronJob déclenche le batch par une API. Plusieurs pods peuvent répondre, un seul lance le traitement.',
+    cv: 'Traitement massif avec Spring Batch et déploiement sur cluster Kubernetes (K8s)',
+    metier: 'Les quittances doivent partir chaque mois, une seule fois, même si un serveur tombe pendant la nuit.',
+    technique: 'CronJob Kubernetes, API interne non exposée par Kong, verrou en base pris en une requête, JobRepository partagé entre les pods. Les horaires @Scheduled sont désactivés dans le cluster.',
+    technologies: ['Kubernetes', 'Spring Batch', 'Spring Boot', 'PostgreSQL'],
+    exemples: [
+      {
+        titre: 'Lancer une seule fois avec plusieurs pods', acteur: 'CronJob Kubernetes',
+        situation: 'Le 20 du mois à 2 h, quittance-service tourne sur 3 pods. Avec un horaire dans le code, chacun voudrait lancer le batch.',
+        schema: ['CronJob', 'Service', 'Un pod', 'Verrou en base', 'Spring Batch'],
+        etapes: [
+          { noeud: 0, titre: 'Déclencher', detail: 'Kubernetes crée un petit pod, qui appelle POST /interne/traitements/generation.' },
+          { noeud: 1, titre: 'Choisir un pod', detail: 'Le Service transmet l’appel à l’un des 3 pods, peu importe lequel.' },
+          { noeud: 3, titre: 'Prendre le verrou', detail: 'Une seule requête SQL : si deux pods essaient au même instant, un seul l’obtient.' },
+          { noeud: 4, titre: 'Lancer le job', detail: 'Le job démarre pour le mois suivant, et l’API répond aussitôt avec le numéro d’exécution.' },
+          { noeud: 2, titre: 'Suivre jusqu’à la fin', detail: 'Le CronJob demande l’état toutes les 10 secondes. N’importe quel pod sait répondre, car l’état est en base.' },
+        ],
+        resultat: 'Un appel répété renvoie la même exécution : rien n’est lancé ni facturé deux fois.',
+        code: {
+          fichier: 'k8s/base/quittance-cronjobs.yaml',
+          extrait: `schedule: "0 2 20 * *"
+timeZone: Europe/Paris
+concurrencyPolicy: Forbid`,
+        },
+        ecran: { libelle: 'Voir les exécutions', lien: '/traitements', role: 'gestionnaire' },
+      },
+      {
+        titre: 'Un pod s’arrête en plein batch', acteur: 'Kubernetes',
+        situation: 'À 2 h 01, le pod qui génère les quittances est supprimé. Quatre lots sont déjà validés.',
+        schema: ['Pod A', 'JobRepository', 'Pod B', 'CronJob'],
+        etapes: [
+          { noeud: 0, titre: 'Le pod disparaît', detail: 'Le lot en cours est annulé par la base. Les quatre premiers restent acquis.' },
+          { noeud: 1, titre: 'L’arrêt est détecté', detail: 'Chaque pod surveille : aucun lot validé depuis 2 minutes, l’exécution est abandonnée.' },
+          { noeud: 2, titre: 'Un autre pod reprend', detail: 'Il prend le verrou, clôture l’exécution, puis repart du cinquième lot.' },
+          { noeud: 3, titre: 'Le CronJob ne perd pas le fil', detail: 'Il suit le travail demandé, pas le pod : il attend la fin de la reprise.' },
+        ],
+        resultat: 'Toutes les quittances sont créées, sans intervention et sans doublon.',
+        code: {
+          fichier: 'backend/quittance-service/src/main/java/fr/novaria/iard/quittance/repository/VerrouTraitementRepository.java',
+          extrait: `insert into verrou_traitement (traitement, detenteur, expire_le)
+values (:traitement, :detenteur, now() + make_interval(secs => :secondes))
+on conflict (traitement) do update
+    set detenteur = excluded.detenteur, expire_le = excluded.expire_le
+    where verrou_traitement.expire_le < now()`,
         },
         ecran: { libelle: 'Simuler un incident', lien: '/traitements', role: 'gestionnaire' },
       },

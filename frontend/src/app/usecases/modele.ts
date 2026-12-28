@@ -34,6 +34,8 @@ export interface Realisation {
   metier: string;
   technique: string;
   technologies: string[];
+  /** Vocabulaire technique : une notion, son rôle et une situation réelle. */
+  notions?: { terme: string; role: string; cas: string }[];
   /** Deux exemples au maximum par réalisation. */
   exemples: [Exemple] | [Exemple, Exemple];
 }
