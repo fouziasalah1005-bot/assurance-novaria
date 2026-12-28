@@ -1,0 +1,43 @@
+# Télécharge les bibliothèques Maven une seule fois et les range dans le cache de GitHub.
+#
+# Sans cache, 6 jobs téléchargent tout en même temps et Maven Central répond parfois « 429 Too Many Requests ».
+#   - appelé par la CI, avant les tests ;
+#   - lancé sur main après chaque fusion : une branche peut lire le cache de main, pas celui d'une autre branche.
+# Le cache existe déjà (mêmes pom.xml) : le job ne télécharge rien.
+name: Dépendances Maven
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    name: Cache Maven
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Mêmes réglages que dans ci.yml : la clé du cache est identique
+      - uses: actions/setup-java@v4
+        id: java
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      # 1. Les tests rapides de "commun" : Maven ne télécharge le moteur JUnit que s'il lance au moins un test.
+      # 2. Tout le projet, sans lancer de test : les autres bibliothèques et plugins.
+      - name: Télécharger les dépendances
+        if: steps.java.outputs.cache-hit != 'true'
+        run: |
+          mvn -B test -pl commun
+          mvn -B verify -Dtest=none -Dit.test=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false

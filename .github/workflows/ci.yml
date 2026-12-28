@@ -3,13 +3,14 @@
 # Ordre des jobs (needs) : chaque étape ne démarre que si la précédente est verte (sinon : skipped).
 #
 #   1. gitleaks           → aucun secret (mot de passe, clé, jeton) dans les nouveaux commits
-#   2. tests-unitaires    → *Test.java (surefire), sans base de données, pour chaque module
-#   3. tests-integration  → *IT.java (failsafe), application complète + vrais PostgreSQL et Kafka (Testcontainers)
-#   4. sonar-backend      → couverture des deux types de tests réunie, rapport JaCoCo, analyse SonarQube, barrière qualité
+#   2. dependances        → bibliothèques Maven téléchargées une seule fois, puis lues dans le cache
+#   3. tests-unitaires    → *Test.java (surefire), sans base de données, pour chaque module
+#   4. tests-integration  → *IT.java (failsafe), application complète + vrais PostgreSQL et Kafka (Testcontainers)
+#   5. sonar-backend      → couverture des deux types de tests réunie, rapport JaCoCo, analyse SonarQube, barrière qualité
 #   (en parallèle après gitleaks) frontend → npm ci, tests, build de production, analyse SonarQube
 #   (en parallèle après gitleaks) manifestes → les fichiers Kubernetes se génèrent sans erreur
 #
-#   gitleaks ─┬─► tests-unitaires (x6) ─► tests-integration (x5) ─► sonar-backend
+#   gitleaks ─┬─► dependances ─► tests-unitaires (x6) ─► tests-integration (x5) ─► sonar-backend
 #             ├─► frontend
 #             └─► manifestes
 #
@@ -58,12 +59,19 @@ jobs:
       - name: Rechercher des secrets
         run: gitleaks git . --log-opts="origin/main..HEAD" --redact --verbose --exit-code 1
 
-  # ---------- 2. Tests unitaires : rapides, sans base de données (*Test.java, surefire) ----------
+  # ---------- 2. Bibliothèques Maven ----------
+  # Un seul téléchargement des bibliothèques, partagé par tous les jobs Maven : évite l'erreur 429 de Maven Central.
+  dependances:
+    name: Dépendances
+    needs: gitleaks
+    uses: ./.github/workflows/dependances-maven.yml
+
+  # ---------- 3. Tests unitaires : rapides, sans base de données (*Test.java, surefire) ----------
   # On utilise le Maven déjà installé sur le runner : ./mvnw le téléchargerait à chaque fois.
   # Le back est un projet Maven multi-modules : -pl choisit le module, -am construit aussi ceux dont il dépend (commun).
   tests-unitaires:
     name: Tests unitaires ${{ matrix.module }}
-    needs: gitleaks
+    needs: dependances
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -103,7 +111,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # ---------- 3. Tests d'intégration : application complète + vrais PostgreSQL et Kafka (*IT.java, failsafe) ----------
+  # ---------- 4. Tests d'intégration : application complète + vrais PostgreSQL et Kafka (*IT.java, failsafe) ----------
   # Ne démarrent que si TOUS les tests unitaires sont verts (needs).
   tests-integration:
     name: Tests d'intégration ${{ matrix.module }}
@@ -147,7 +155,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # ---------- 4. Couverture et SonarQube : un seul projet Sonar pour tout le back ----------
+  # ---------- 5. Couverture et SonarQube : un seul projet Sonar pour tout le back ----------
   sonar-backend:
     name: Couverture et Sonar backend
     needs: tests-integration
