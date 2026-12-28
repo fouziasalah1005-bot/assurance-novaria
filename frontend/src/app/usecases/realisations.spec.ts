@@ -27,6 +27,12 @@ describe('Use cases', () => {
     }
   });
 
+  it('illustre chaque notion de Spring Batch par un cas concret', () => {
+    const notions = REALISATIONS.find((r) => r.id === 'spring-batch')!.notions!;
+    expect(notions.every((n) => n.role && n.cas)).toBe(true);
+    expect(new Set(notions.map((n) => n.terme)).size).toBe(notions.length);
+  });
+
   it('relie chaque étape à un composant existant du schéma', () => {
     for (const e of REALISATIONS.flatMap((r) => r.exemples)) {
       expect(e.etapes.every((s) => s.noeud >= 0 && s.noeud < e.schema.length), e.titre).toBe(true);

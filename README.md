@@ -162,6 +162,23 @@ cp k8s/overlays/local/secrets.env.exemple k8s/overlays/local/secrets.env   # pui
 kubectl kustomize k8s/overlays/local --load-restrictor LoadRestrictionsNone | kubectl apply -f -
 ```
 
+**Batch planifié** : deux CronJobs (`k8s/base/quittance-cronjobs.yaml`) appellent l'API interne de quittance-service et attendent la fin du traitement.
+
+| CronJob | Horaire (Europe/Paris) | Appel |
+|---|---|---|
+| `generation-quittances` | le 20 du mois à 2 h | `POST /interne/traitements/generation` |
+| `relances-impayes` | chaque nuit à 3 h | `POST /interne/traitements/relances` |
+
+- N'importe quel pod peut recevoir l'appel : le verrou (`verrou_traitement`) et l'état du batch sont en base. Un appel répété ne relance rien.
+- Le batch échoue ou son pod s'arrête : il reprend au dernier lot validé, éventuellement sur un autre pod.
+- `/interne` n'est pas routé par Kong et exige `PASSERELLE_SECRET`.
+- Avec Docker Compose, les horaires `@Scheduled` restent actifs ; dans le cluster, `CRON_GENERATION=-` et `CRON_RELANCES=-` les désactivent.
+
+```bash
+kubectl -n iard create job essai --from=cronjob/generation-quittances   # lancer sans attendre le 20
+kubectl -n iard logs -f job/essai
+```
+
 L'overlay local suppose un contrôleur Ingress et les images `iard/*` présentes sur le cluster ; l'adresse est http://iard.localhost.
 
 **GitHub Actions** : secrets `SONAR_TOKEN` et `SONAR_HOST_URL` pour l'analyse ; variable `DEPLOIEMENT_ACTIF=true` et secret `KUBE_CONFIG` pour le déploiement. Le namespace `iard` et le secret `iard-secrets` doivent exister sur le cluster.

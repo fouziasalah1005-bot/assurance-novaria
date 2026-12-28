@@ -25,6 +25,11 @@ const EXTRAIT_MAX = 1800;
             <section><h2>Côté métier</h2><p>{{ realisation().metier }}</p></section>
             <section><h2>Côté technique</h2><p>{{ realisation().technique }}</p></section>
           </div>
+          @if (realisation().notions; as notions) {
+            <section class="notions"><h2>Une notion, un cas concret</h2>
+              <dl>@for (n of notions; track n.terme) { <div><dt>{{ n.terme }}</dt><dd>{{ n.role }}</dd><dd class="cas"><b>Exemple</b>{{ n.cas }}</dd></div> }</dl>
+            </section>
+          }
           @if (realisation().exemples.length > 1) {
             <div class="exemples" role="group" aria-label="Exemples">
               @for (e of realisation().exemples; track e.titre) {
@@ -89,6 +94,13 @@ const EXTRAIT_MAX = 1800;
     .regards section { padding: 1.4rem 1.8rem; display: grid; gap: .5rem; align-content: start; }
     .regards section + section { border-left: 1px solid var(--trait); }
     .regards h2 { font-size: 1.15rem; }
+    .notions { padding: 1.4rem 1.8rem 1.8rem; display: grid; gap: 1rem; border-bottom: 1px solid var(--trait); }
+    .notions h2 { font-size: 1.15rem; }
+    .notions dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.3rem 1.8rem; }
+    .notions dl div { display: grid; gap: .3rem; align-content: start; }
+    .notions dt { font-weight: 650; color: var(--sapin); } .notions dd { margin: 0; font-size: .94rem; }
+    .notions .cas { color: var(--encre-2); padding: .6rem .8rem; background: var(--fond); border-radius: 8px; }
+    .notions .cas b { display: block; font-size: .84rem; color: var(--encre); }
     .exemples { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--trait); }
     .exemples button { text-align: left; background: var(--fond); border: 0; border-bottom: 3px solid transparent; padding: .9rem 1.8rem; font-weight: 600; cursor: pointer; }
     .exemples button + button { border-left: 1px solid var(--trait); }
@@ -130,7 +142,7 @@ const EXTRAIT_MAX = 1800;
     .reponse strong { color: var(--sapin); }
     .reponse .ko { color: var(--rouge); }
     @media (max-width: 1150px) {
-      .corps, article > header, .regards section { padding: 1.2rem; } .cv { padding-inline: 1.2rem; } .exemples button { padding-inline: 1.2rem; }
+      .corps, article > header, .regards section, .notions { padding: 1.2rem; } .cv { padding-inline: 1.2rem; } .exemples button { padding-inline: 1.2rem; }
     }
     @media (max-width: 760px) { .regards { grid-template-columns: 1fr; } .regards section + section { border-left: 0; border-top: 1px solid var(--trait); } }
     @media (max-width: 560px) {

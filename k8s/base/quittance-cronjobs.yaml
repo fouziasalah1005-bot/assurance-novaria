@@ -1,0 +1,104 @@
+# Horaires des traitements Spring Batch. Chaque CronJob appelle l'API interne de quittance-service, qui exécute le batch.
+# Un appel répété, ou reçu par un autre pod, ne lance jamais deux fois le même traitement.
+# Essai immédiat : kubectl -n iard create job essai --from=cronjob/generation-quittances
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: generation-quittances
+spec:
+  # Quittances du mois suivant, le 20 de chaque mois à 2 h
+  schedule: "0 2 20 * *"
+  timeZone: Europe/Paris
+  # Jamais deux déclenchements en même temps
+  concurrencyPolicy: Forbid
+  # Heure manquée (cluster en maintenance) : rattrapée dans les 24 heures
+  startingDeadlineSeconds: 86400
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Après un échec, 3 nouveaux essais espacés : chacun reprend le batch au dernier lot validé
+      backoffLimit: 3
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels: { app: generation-quittances }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: declencheur
+              # Même image que le service, pour son shell et wget : rien de plus à télécharger ni à maintenir
+              image: iard/quittance-service
+              imagePullPolicy: IfNotPresent
+              command: [sh, /scripts/lancer-traitement.sh, generation]
+              env:
+                - name: PASSERELLE_SECRET
+                  valueFrom: { secretKeyRef: { name: iard-secrets, key: PASSERELLE_SECRET } }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts }
+          volumes:
+            - name: scripts
+              configMap: { name: traitements-scripts }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: relances-impayes
+spec:
+  # Relances des impayés, chaque nuit à 3 h
+  schedule: "0 3 * * *"
+  timeZone: Europe/Paris
+  # Jamais deux déclenchements en même temps
+  concurrencyPolicy: Forbid
+  # Heure manquée (cluster en maintenance) : rattrapée dans les 12 heures
+  startingDeadlineSeconds: 43200
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Après un échec, 3 nouveaux essais espacés : chacun reprend le batch au dernier lot validé
+      backoffLimit: 3
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels: { app: relances-impayes }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: declencheur
+              # Même image que le service, pour son shell et wget : rien de plus à télécharger ni à maintenir
+              image: iard/quittance-service
+              imagePullPolicy: IfNotPresent
+              command: [sh, /scripts/lancer-traitement.sh, relances]
+              env:
+                - name: PASSERELLE_SECRET
+                  valueFrom: { secretKeyRef: { name: iard-secrets, key: PASSERELLE_SECRET } }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts }
+          volumes:
+            - name: scripts
+              configMap: { name: traitements-scripts }
