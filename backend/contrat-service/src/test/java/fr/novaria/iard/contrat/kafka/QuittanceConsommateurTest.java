@@ -23,13 +23,17 @@ class QuittanceConsommateurTest {
     @Test
     @DisplayName("Le message Kafka de quittance-service est lu puis confié au service")
     void recevoir() {
+        // Given
         ContratService contrats = mock(ContratService.class);
         UUID contratId = UUID.randomUUID();
         ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
+
+        // When
         new QuittanceConsommateur(contrats, new LecteurEvenements(json)).recevoir(new Evenement(UUID.randomUUID(),
                 "GARANTIES_SUSPENDUES", "c1", Instant.parse("2026-05-02T09:00:00Z"), null, json.createObjectNode()
                         .put("contratId", contratId.toString()).put("dateTraitement", "2026-05-02")));
 
+        // Then
         ArgumentCaptor<QuittanceEvenement> recu = ArgumentCaptor.forClass(QuittanceEvenement.class);
         verify(contrats).appliquerQuittance(eq("GARANTIES_SUSPENDUES"), recu.capture());
         assertThat(recu.getValue().contratId()).isEqualTo(contratId);

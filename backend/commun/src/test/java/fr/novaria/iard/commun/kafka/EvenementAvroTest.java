@@ -65,10 +65,13 @@ class EvenementAvroTest {
     @MethodSource("evenements")
     @DisplayName("Un évènement écrit en Avro est relu à l'identique, champs vides compris")
     void allerRetour(String topic, Object donnees) {
+        // Given
         Evenement envoye = evenement(donnees);
 
+        // When
         Evenement recu = lecture.deserialize(topic, ecriture.serialize(topic, envoye));
 
+        // Then
         assertThat(recu).usingRecursiveComparison().ignoringFields("donnees").isEqualTo(envoye);
         assertThat(lecteur.donnees(recu, donnees.getClass())).isEqualTo(donnees);
     }
@@ -76,7 +79,10 @@ class EvenementAvroTest {
     @Test
     @DisplayName("Un champ obligatoire absent est refusé avant l'envoi, avec son nom")
     void horsContrat() {
+        // Given : une notification sans destinataire
         Evenement incomplet = evenement(new DemandeNotification(null, "Titre", "Message", null));
+
+        // When / Then
         assertThatThrownBy(() -> ecriture.serialize(Topics.NOTIFICATIONS, incomplet))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("evenement.donnees.assureId");
     }
@@ -84,7 +90,10 @@ class EvenementAvroTest {
     @Test
     @DisplayName("Un message qui n'est pas de l'Avro est refusé à la lecture, et recopié tel quel dans le .DLT")
     void messageIllisible() {
+        // Given
         byte[] brut = "{pas de l'avro".getBytes(StandardCharsets.UTF_8);
+
+        // When / Then
         assertThatThrownBy(() -> lecture.deserialize(Topics.SINISTRES, brut)).isInstanceOf(SerializationException.class);
         assertThat(ecriture.serialize(Topics.SINISTRES + ".DLT", brut)).isSameAs(brut);
     }
@@ -92,12 +101,16 @@ class EvenementAvroTest {
     @Test
     @DisplayName("Ajouter un champ facultatif est compatible, retirer la valeur par défaut ne l'est pas")
     void evolutionDuSchema() {
+        // Given
         Schema actuel = new ConvertisseurAvro().schema(Topics.NOTIFICATIONS);
         String fin = "\"name\":\"lien\",\"type\":[\"null\",\"string\"],\"default\":null}";
         assertThat(actuel.toString()).contains(fin);
 
+        // When / Then : ajout d'un champ facultatif
         assertThat(compatibilite(actuel, fin + ",{\"name\":\"canal\",\"type\":[\"null\",\"string\"],\"default\":null}", fin))
                 .isEqualTo(SchemaCompatibilityType.COMPATIBLE);
+
+        // When / Then : ajout d'un champ sans valeur par défaut
         assertThat(compatibilite(actuel, fin + ",{\"name\":\"canal\",\"type\":\"string\"}", fin))
                 .isEqualTo(SchemaCompatibilityType.INCOMPATIBLE);
     }

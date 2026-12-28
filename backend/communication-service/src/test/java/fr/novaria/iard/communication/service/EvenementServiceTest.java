@@ -72,9 +72,13 @@ class EvenementServiceTest {
     @Test
     @DisplayName("Contrat souscrit : l'assuré et les gestionnaires sont prévenus, le chatbot connaît le contrat")
     void contratSouscrit() {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterContrat(contrat("CONTRAT_SOUSCRIT", "ACTIF"));
 
+        // Then
         verifierNotifications(2);
         assertThat(destinataire.getAllValues()).containsExactly("claire", Notification.GESTIONNAIRES);
         assertThat(texte.getAllValues().getFirst()).contains("prend effet le 02/03/2026");
@@ -86,9 +90,13 @@ class EvenementServiceTest {
     @Test
     @DisplayName("Contrat résilié : la date de fin est annoncée à l'assuré et aux gestionnaires")
     void contratResilie() {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterContrat(contrat("CONTRAT_RESILIE", "RESILIE"));
 
+        // Then
         verifierNotifications(2);
         assertThat(destinataire.getAllValues()).containsExactly("claire", Notification.GESTIONNAIRES);
         assertThat(texte.getAllValues()).allMatch(t -> t.contains("prend fin le 02/04/2026"));
@@ -100,9 +108,13 @@ class EvenementServiceTest {
             "CONTRAT_REACTIVE  | Garanties rétablies  | vous couvre de nouveau| /contrats/00000000-0000-4000-8000-000000000001"})
     @DisplayName("Suspension et rétablissement : seul l'assuré est prévenu")
     void garanties(String type, String titreAttendu, String extrait, String lienAttendu) {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterContrat(contrat(type, "SUSPENDU"));
 
+        // Then
         verify(notifications).notifier(any(), eq("claire"), eq(titreAttendu), contains(extrait), eq(lienAttendu));
     }
 
@@ -112,9 +124,13 @@ class EvenementServiceTest {
             "false | Claire Martin : Vol. Garantie a priori non acquise."})
     @DisplayName("Sinistre déclaré : le gestionnaire est averti si la garantie semble non acquise")
     void sinistreDeclare(boolean garantieAcquise, String texteGestionnaire) {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterSinistre(sinistre("SINISTRE_DECLARE", garantieAcquise, null));
 
+        // Then
         verify(notifications).notifier(any(), eq("claire"), eq("Déclaration SIN-2026-00001 reçue"), contains("(vol)"),
                 eq("/sinistres/" + ID));
         verify(notifications).notifier(any(), eq(Notification.GESTIONNAIRES), eq("Nouveau sinistre SIN-2026-00001"),
@@ -130,9 +146,13 @@ class EvenementServiceTest {
             "SINISTRE_INDEMNISE      | Indemnité versée                         | 750,50 € pour le dossier"})
     @DisplayName("Chaque étape du sinistre est annoncée à l'assuré, avec le commentaire du gestionnaire")
     void etapesDuSinistre(String type, String titreAttendu, String extrait) {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterSinistre(sinistre(type, true, "Voir photos"));
 
+        // Then
         verify(notifications).notifier(any(), eq("claire"), eq(titreAttendu), contains(extrait), eq("/sinistres/" + ID));
     }
 
@@ -144,19 +164,27 @@ class EvenementServiceTest {
             "GARANTIES_SUSPENDUES | gestionnaires | Suspension pour impayé | Claire Martin : 20,47 €         | /contrats/00000000-0000-4000-8000-000000000001"})
     @DisplayName("Quittances et impayés : le bon destinataire reçoit le bon message")
     void quittances(String type, String qui, String titreAttendu, String extrait, String lienAttendu) {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterQuittance(quittance(type));
 
+        // Then
         verify(notifications).notifier(any(), eq(qui), eq(titreAttendu), contains(extrait), eq(lienAttendu));
     }
 
     @Test
     @DisplayName("Le code de signature est transmis à l'assuré, mais jamais écrit dans le journal")
     void codeMasque() {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterDemande(message(Topics.NOTIFICATIONS, "CODE_SIGNATURE",
                 new DemandeNotification("claire", "Code de signature : 482913", "Saisissez ce code.", "/contrats/1")));
 
+        // Then
         ArgumentCaptor<String> contenu = ArgumentCaptor.forClass(String.class);
         verify(journal).journaliser(any(), contenu.capture());
         assertThat(contenu.getValue()).contains("masqué").doesNotContain("482913");
@@ -166,13 +194,17 @@ class EvenementServiceTest {
     @Test
     @DisplayName("Un message livré deux fois par Kafka ne notifie personne la seconde fois")
     void doublon() {
+        // Given : ces messages ont déjà été reçus
         when(journal.journaliser(any(), any())).thenReturn(false);
+
+        // When
         service.traiterContrat(contrat("CONTRAT_SOUSCRIT", "ACTIF"));
         service.traiterSinistre(sinistre("SINISTRE_DECLARE", true, null));
         service.traiterQuittance(quittance("QUITTANCE_EMISE"));
         service.traiterDemande(message(Topics.NOTIFICATIONS, "CODE_SIGNATURE",
                 new DemandeNotification("claire", "Code", "Texte", "/")));
 
+        // Then
         verifyNoInteractions(notifications, dossiers);
     }
 
@@ -180,11 +212,15 @@ class EvenementServiceTest {
     @ValueSource(strings = {"CONTRAT_CLOTURE", "TYPE_AJOUTE_PLUS_TARD"})
     @DisplayName("Un type sans notification prévue met le dossier à jour, sans erreur")
     void typeSansNotification(String type) {
+        // Given : un message jamais reçu
         nouveauMessage();
+
+        // When
         service.traiterContrat(contrat(type, "RESILIE"));
         service.traiterSinistre(sinistre(type, true, null));
         service.traiterQuittance(quittance(type));
 
+        // Then
         ArgumentCaptor<Dossier> dossier = ArgumentCaptor.forClass(Dossier.class);
         verify(dossiers, atLeast(3)).actualiser(dossier.capture());
         assertThat(dossier.getAllValues()).extracting(Dossier::getReference, Dossier::getNature).containsExactly(

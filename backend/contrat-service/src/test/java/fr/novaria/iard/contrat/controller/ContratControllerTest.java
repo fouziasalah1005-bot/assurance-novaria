@@ -52,9 +52,12 @@ class ContratControllerTest {
     @Test
     @DisplayName("Consulter un contrat : 200, et l'identité transmise au service est celle de l'appelant")
     void consulter() throws Exception {
+        // Given
         when(service.consulter(eq(ID), any())).thenReturn(contrat());
 
+        // When
         mvc.perform(en("claire", "assure", get("/api/contrats/{id}", ID)))
+                // Then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.numero").value("CTR-1"))
                 .andExpect(jsonPath("$.statut").value("ACTIF"))
@@ -66,9 +69,12 @@ class ContratControllerTest {
     @Test
     @DisplayName("Contrat introuvable : 404 au format Problem Details")
     void introuvable() throws Exception {
+        // Given
         when(service.consulter(eq(ID), any())).thenThrow(new RessourceIntrouvableException("Contrat", ID));
 
+        // When
         mvc.perform(en("claire", "assure", get("/api/contrats/{id}", ID)))
+                // Then
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INTROUVABLE"));
     }
@@ -76,10 +82,13 @@ class ContratControllerTest {
     @Test
     @DisplayName("Règle de gestion refusée par le service : 422 avec son code")
     void regleMetier() throws Exception {
+        // Given
         when(service.resilier(eq(ID), any()))
                 .thenThrow(new ActionContratImpossibleException("RESILIATION_IMPOSSIBLE", "Trop tôt"));
 
+        // When
         mvc.perform(en("claire", "assure", post("/api/contrats/{id}/resiliation", ID)))
+                // Then
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RESILIATION_IMPOSSIBLE"))
                 .andExpect(jsonPath("$.detail").value("Trop tôt"));
@@ -88,8 +97,10 @@ class ContratControllerTest {
     @Test
     @DisplayName("Code de signature mal formé : 400, et le service n'est jamais appelé")
     void validation() throws Exception {
+        // When : un code à 2 chiffres au lieu de 6
         mvc.perform(en("claire", "assure", post("/api/contrats/{id}/signature", ID))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"12\"}"))
+                // Then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION"))
                 .andExpect(jsonPath("$.champs.code").exists());
@@ -100,11 +111,13 @@ class ContratControllerTest {
     @Test
     @DisplayName("Sans identité : 401. Avec un rôle insuffisant : 403")
     void securite() throws Exception {
+        // When / Then
         mvc.perform(get("/api/contrats/{id}", ID)).andExpect(status().isUnauthorized());
         mvc.perform(en("claire", "assure", get("/api/contrats/indicateurs"))).andExpect(status().isForbidden());
         mvc.perform(en("sophie", "gestionnaire", post("/api/contrats/{id}/renonciation", ID)))
                 .andExpect(status().isForbidden());
 
+        // Then : le service n'est jamais appelé
         verifyNoInteractions(service);
     }
 

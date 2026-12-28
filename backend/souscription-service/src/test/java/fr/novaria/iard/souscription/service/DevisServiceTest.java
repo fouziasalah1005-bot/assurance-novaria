@@ -32,9 +32,12 @@ class DevisServiceTest {
     @Test
     @DisplayName("Un devis ne sert qu'une fois")
     void usageUnique() {
+        // Given : un devis déjà transformé en contrat
         UUID id = enregistrer();
         DevisService service = service(CREATION.plusDays(30));
         service.utiliser(id, CLAIRE).setContratId(UUID.randomUUID());
+
+        // When / Then
         assertThatThrownBy(() -> service.utiliser(id, CLAIRE))
                 .isInstanceOf(DevisIndisponibleException.class).hasMessageContaining("déjà");
     }
@@ -42,17 +45,23 @@ class DevisServiceTest {
     @Test
     @DisplayName("Un devis expire après 30 jours")
     void expiration() {
+        // Given : un devis créé il y a 31 jours
         UUID id = enregistrer();
         DevisService service = service(CREATION.plusDays(31));
+
+        // When / Then
         assertThatThrownBy(() -> service.utiliser(id, CLAIRE)).hasMessageContaining("expiré");
     }
 
     @Test
     @DisplayName("Le devis d'un autre assuré est introuvable")
     void cloisonnement() {
+        // Given : le devis de Claire
         UUID id = enregistrer();
         DevisService service = service(CREATION);
         Utilisateur karim = new Utilisateur("karim", "Karim", "", false);
+
+        // When / Then : Karim essaie de l'utiliser
         assertThatThrownBy(() -> service.utiliser(id, karim)).isInstanceOf(RessourceIntrouvableException.class);
     }
 

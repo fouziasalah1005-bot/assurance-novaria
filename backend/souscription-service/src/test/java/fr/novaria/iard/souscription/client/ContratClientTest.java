@@ -30,20 +30,24 @@ class ContratClientTest {
     @Test
     @DisplayName("L'identité de l'assuré et le secret accompagnent l'appel")
     void identite() {
+        // Given : contrat-service attend ces en-têtes
         UUID id = UUID.randomUUID();
         serveur.expect(requestTo("http://contrat/interne/contrats"))
                 .andExpect(header("X-Gateway-Secret", "secret")).andExpect(header("X-User-Id", "claire"))
                 .andExpect(header("X-User-Role", "assure")).andExpect(header("X-User-Name", "H%C3%A9l%C3%A8ne+Martin"))
                 .andRespond(withSuccess("{\"id\":\"" + id + "\",\"numero\":\"CTR-1\"}", MediaType.APPLICATION_JSON));
 
+        // When / Then
         assertThat(client.creer(DEMANDE, CLAIRE).id()).isEqualTo(id);
     }
 
     @Test
     @DisplayName("Une erreur de contrat-service devient « service indisponible »")
     void panne() {
+        // Given
         serveur.expect(requestTo("http://contrat/interne/contrats")).andRespond(withServerError());
 
+        // When / Then
         assertThatThrownBy(() -> client.creer(DEMANDE, CLAIRE)).isInstanceOf(ServiceIndisponibleException.class);
     }
 }

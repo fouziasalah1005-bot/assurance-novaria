@@ -13,8 +13,11 @@ class KafkaConfigurationTest {
     @Test
     @DisplayName("Registre en panne : on attend. Message mal formé ou schéma inconnu : on l'écarte")
     void panneOuMessageIncorrect() {
+        // When / Then : le registre est en panne, on attend
         assertThat(registreInjoignable(new ConnectException("refus"))).isTrue();
         assertThat(registreInjoignable(new RestClientException("indisponible", 503, 50301))).isTrue();
+
+        // When / Then : le message est en cause, on l'écarte
         assertThat(registreInjoignable(new RestClientException("schéma inconnu", 404, 40403))).isFalse();
         assertThat(registreInjoignable(null)).isFalse();
     }

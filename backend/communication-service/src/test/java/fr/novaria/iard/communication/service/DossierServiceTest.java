@@ -23,21 +23,36 @@ class DossierServiceTest {
     @Test
     @DisplayName("Un évènement arrivé en retard n'écrase pas un état plus récent")
     void evenementEnRetard() {
+        // Given : le dossier est déjà accepté
         when(depot.findById("SIN-1")).thenReturn(Optional.of(dossier("ACCEPTE", MIDI)));
+
+        // When : un état plus ancien arrive
         service.actualiser(dossier("DECLARE", MIDI.minusSeconds(60)));
+
+        // Then
         verify(depot, never()).save(any());
     }
 
     @Test
     @DisplayName("Un nouveau dossier ou un état plus récent est enregistré")
     void etatPlusRecent() {
+        // Given : aucun dossier enregistré
         Dossier declare = dossier("DECLARE", MIDI);
+
+        // When
         service.actualiser(declare);
+
+        // Then
         verify(depot).save(declare);
 
+        // Given : le dossier est maintenant déclaré
         when(depot.findById("SIN-1")).thenReturn(Optional.of(declare));
         Dossier accepte = dossier("ACCEPTE", MIDI.plusSeconds(60));
+
+        // When
         service.actualiser(accepte);
+
+        // Then
         verify(depot).save(accepte);
     }
 

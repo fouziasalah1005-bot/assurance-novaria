@@ -46,10 +46,12 @@ class ContratRepositoryIT {
     @Test
     @DisplayName("Recherche : les filtres se combinent et un critère absent est ignoré")
     void rechercher() {
+        // Given
         enregistrer("CTR-1", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio bleue", null);
         enregistrer("CTR-2", "claire", Produit.HABITATION, StatutContrat.ACTIF, "Appartement", null);
         enregistrer("CTR-3", "karim", Produit.AUTO, StatutContrat.RESILIE, "Clio rouge", null);
 
+        // When / Then
         assertThat(numeros(null, null, null, "")).containsExactly("CTR-1", "CTR-2", "CTR-3");
         assertThat(numeros("claire", null, null, "")).containsExactly("CTR-1", "CTR-2");
         assertThat(numeros(null, null, Produit.AUTO, "clio")).containsExactly("CTR-1", "CTR-3");
@@ -59,12 +61,15 @@ class ContratRepositoryIT {
     @Test
     @DisplayName("Pagination : une page de deux contrats, et le nombre total")
     void pagination() {
+        // Given
         for (int i = 1; i <= 3; i++) {
             enregistrer("CTR-" + i, "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", null);
         }
 
+        // When
         Page<Contrat> page = contrats.rechercher(null, null, null, "", PageRequest.of(0, 2));
 
+        // Then
         assertThat(page.getContent()).hasSize(2);
         assertThat(page.getTotalElements()).isEqualTo(3);
     }
@@ -72,12 +77,14 @@ class ContratRepositoryIT {
     @Test
     @DisplayName("À clôturer : contrats actifs ou suspendus dont la date de fin est atteinte")
     void aCloturer() {
+        // Given
         enregistrer("FINI", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", JOUR);
         enregistrer("SUSPENDU", "claire", Produit.AUTO, StatutContrat.SUSPENDU, "Clio", JOUR.minusDays(1));
         enregistrer("DEMAIN", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", JOUR.plusDays(1));
         enregistrer("SANS-FIN", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", null);
         enregistrer("DEJA-CLOS", "claire", Produit.AUTO, StatutContrat.RESILIE, "Clio", JOUR.minusDays(1));
 
+        // When / Then
         assertThat(contrats.aCloturer(JOUR)).extracting(Contrat::getNumero)
                 .containsExactlyInAnyOrder("FINI", "SUSPENDU");
     }
@@ -85,9 +92,11 @@ class ContratRepositoryIT {
     @Test
     @DisplayName("Indicateurs : nombre de contrats et somme des primes par produit et statut")
     void repartition() {
+        // Given
         enregistrer("CTR-1", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", null);
         enregistrer("CTR-2", "karim", Produit.AUTO, StatutContrat.ACTIF, "Golf", null);
 
+        // When / Then
         assertThat(contrats.repartition()).singleElement().satisfies(r -> {
             assertThat(r.getProduit()).isEqualTo(Produit.AUTO);
             assertThat(r.getNombre()).isEqualTo(2);
@@ -98,10 +107,12 @@ class ContratRepositoryIT {
     @Test
     @DisplayName("La base refuse un second contrat pour le même devis")
     void devisUnique() {
+        // Given
         Contrat premier = enregistrer("CTR-1", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", null);
         Contrat doublon = contrat("CTR-2", "claire", Produit.AUTO, StatutContrat.ACTIF, "Clio", null);
         doublon.setDevisId(premier.getDevisId());
 
+        // When / Then
         assertThat(contrats.findByDevisId(premier.getDevisId())).contains(premier);
         assertThatThrownBy(() -> contrats.saveAndFlush(doublon)).isInstanceOf(DataIntegrityViolationException.class);
     }

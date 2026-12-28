@@ -24,8 +24,10 @@ class PasserelleAuthenticationFilterTest {
     @Test
     @DisplayName("Les en-têtes de Kong deviennent un objet Authentication")
     void identite() throws Exception {
+        // When : la requête porte le secret et l'identité
         Authentication a = filtrer("secret", "id-1", "gestionnaire");
 
+        // Then
         assertThat(a.isAuthenticated()).isTrue();
         assertThat(a.getName()).isEqualTo("id-1");
         assertThat(a.getAuthorities()).extracting(Object::toString).containsExactly("ROLE_GESTIONNAIRE");
@@ -35,6 +37,7 @@ class PasserelleAuthenticationFilterTest {
     @Test
     @DisplayName("Sans le secret de la passerelle, les en-têtes sont ignorés")
     void usurpation() throws Exception {
+        // When / Then
         assertThat(filtrer(null, "id-1", "gestionnaire")).isNull();
         assertThat(filtrer("autre", "id-1", "gestionnaire")).isNull();
     }
@@ -42,6 +45,7 @@ class PasserelleAuthenticationFilterTest {
     @Test
     @DisplayName("Sans identifiant, la requête reste anonyme ; sans rôle, aucune autorité")
     void incomplet() throws Exception {
+        // When / Then
         assertThat(filtrer("secret", null, "assure")).isNull();
         assertThat(filtrer("secret", "id-1", "").getAuthorities()).isEmpty();
     }
@@ -49,6 +53,7 @@ class PasserelleAuthenticationFilterTest {
     @Test
     @DisplayName("Un secret vide empêche le démarrage")
     void secretVide() {
+        // When / Then
         assertThatThrownBy(() -> new PasserelleAuthenticationFilter(" ")).isInstanceOf(IllegalStateException.class);
     }
 

@@ -48,37 +48,59 @@ class QuittanceServiceTest {
     @Test
     @DisplayName("Payer le dernier impayé bloquant rétablit les garanties")
     void regularisation() {
+        // Given : une quittance suspendue, et aucun autre impayé
         suspendue(false);
+
+        // When
         service.payer(quittance.getId(), CLAIRE);
+
+        // Then
         verify(publicateur).publier(any(), eq("IMPAYES_REGULARISES"), any(), any());
     }
 
     @Test
     @DisplayName("S'il reste un impayé bloquant, les garanties restent suspendues")
     void regularisationPartielle() {
+        // Given : une quittance suspendue, et un autre impayé
         suspendue(true);
+
+        // When
         service.payer(quittance.getId(), CLAIRE);
+
+        // Then
         verify(publicateur, never()).publier(any(), eq("IMPAYES_REGULARISES"), any(), any());
     }
 
     @Test
     @DisplayName("Un assuré ne peut pas payer la quittance d'un autre")
     void cloisonnement() {
+        // Given : la quittance de Claire
         UUID id = quittance.getId();
         when(quittances.findById(id)).thenReturn(Optional.of(quittance));
         Utilisateur karim = new Utilisateur("karim", "Karim", "", false);
+
+        // When / Then : Karim essaie de la payer
         assertThatThrownBy(() -> service.payer(id, karim)).isInstanceOf(RessourceIntrouvableException.class);
     }
 
     @Test
     @DisplayName("Une quittance ne se paie qu'une fois, et un paiement reçu n'est pas annulé")
     void paiementUnique() {
+        // Given : une quittance déjà payée
         LocalDate jour = quittance.getDateEcheance();
         service.solder(quittance, jour);
+
+        // When / Then : le second paiement est refusé
         assertThatThrownBy(() -> service.solder(quittance, jour))
                 .isInstanceOf(PaiementImpossibleException.class).hasMessageContaining("déjà");
+
+        // Given : le contrat prend fin
         when(quittances.findByContratId(quittance.getContratId())).thenReturn(List.of(quittance));
+
+        // When
         service.annulerApresFin(quittance.getContratId(), jour, true);
+
+        // Then
         assertThat(quittance.getStatut()).isEqualTo(StatutQuittance.PAYEE);
     }
 

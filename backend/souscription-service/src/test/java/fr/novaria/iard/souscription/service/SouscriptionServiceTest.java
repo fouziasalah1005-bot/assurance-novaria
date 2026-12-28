@@ -53,14 +53,17 @@ class SouscriptionServiceTest {
     @Test
     @DisplayName("Une demande valable crée le contrat et y rattache le devis, sans transmettre l'IBAN complet")
     void souscriptionValidee() {
+        // Given
         Devis source = Devis.builder().id(UUID.randomUUID()).reference("DEV-1").assureId("claire")
                 .produit(Produit.HABITATION).formule(Formule.CONFORT).fractionnement(Fractionnement.MENSUEL).build();
         ContratCreeDto cree = new ContratCreeDto(UUID.randomUUID(), "CTR-1");
         when(devis.utiliser(source.getId(), CLAIRE)).thenReturn(source);
         when(contrats.creer(envoyee.capture(), eq(CLAIRE))).thenReturn(cree);
 
+        // When
         var reponse = service.souscrire(demande(source.getId(), JOUR.plusDays(60), IBAN), CLAIRE);
 
+        // Then
         assertThat(reponse.numeroContrat()).isEqualTo("CTR-1");
         assertThat(source.getContratId()).isEqualTo(cree.id());
         assertThat(envoyee.getValue().ibanFin()).isEqualTo("0189");
@@ -70,18 +73,24 @@ class SouscriptionServiceTest {
     @Test
     @DisplayName("Date d'effet passée ou au-delà de 60 jours : le devis n'est pas consommé")
     void dateEffet() {
+        // When / Then
         assertThatThrownBy(() -> service.souscrire(demande(UUID.randomUUID(), JOUR.minusDays(1), IBAN), CLAIRE))
                 .hasMessageContaining("60 jours");
         assertThatThrownBy(() -> service.souscrire(demande(UUID.randomUUID(), JOUR.plusDays(61), IBAN), CLAIRE))
                 .hasMessageContaining("60 jours");
+
+        // Then
         verifyNoInteractions(devis, contrats);
     }
 
     @Test
     @DisplayName("IBAN incorrect : le devis n'est pas consommé")
     void iban() {
+        // When / Then
         assertThatThrownBy(() -> service.souscrire(demande(UUID.randomUUID(), JOUR, "FR76 0000"), CLAIRE))
                 .hasMessageContaining("IBAN");
+
+        // Then
         verifyNoInteractions(devis, contrats);
     }
 

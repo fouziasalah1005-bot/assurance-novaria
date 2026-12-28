@@ -28,13 +28,17 @@ class EvenementConsommateurTest {
     @Test
     @DisplayName("Chaque topic est confié au bon traitement, avec sa position dans Kafka")
     void aiguillage() {
+        // When
         consommateur.sinistre(recu(Topics.SINISTRES, MESSAGE));
+
+        // Then
         ArgumentCaptor<MessageRecuDto> message = ArgumentCaptor.forClass(MessageRecuDto.class);
         verify(service).traiterSinistre(message.capture());
         assertThat(message.getValue()).extracting(MessageRecuDto::topic, MessageRecuDto::partition, MessageRecuDto::position)
                 .containsExactly(Topics.SINISTRES, 2, 42L);
         assertThat(message.getValue().evenement().type()).isEqualTo("SINISTRE_DECLARE");
 
+        // When / Then : les autres topics
         consommateur.contrat(recu(Topics.CONTRATS, MESSAGE));
         verify(service).traiterContrat(any());
         consommateur.quittance(recu(Topics.QUITTANCES, MESSAGE));
