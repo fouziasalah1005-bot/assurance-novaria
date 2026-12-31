@@ -1,6 +1,6 @@
-# Novaria Assurances : souscription et gestion de contrats IARD
+# Assurance IARD : souscription et gestion de contrats
 
-Application de démonstration. L'assureur, les assurés et les tarifs sont fictifs.
+Application de démonstration. Les assurés, les contrats et les tarifs sont fictifs. Ce n'est pas le site officiel de Direct Assurance.
 
 ## Démarrer
 
@@ -18,7 +18,7 @@ Ouvrir ensuite http://localhost:4210. Mot de passe de tous les comptes : `demo`.
 | `karim` | Assuré | Échéance impayée, sinistre non garanti |
 | `sophie` | Gestionnaire | Pilotage, instruction, Spring Batch |
 
-L'onglet **Use Case** déplie dans le menu une fiche par ligne du CV : le besoin métier, la réponse technique, puis un ou deux exemples.
+L'onglet **Use Case** déplie dans le menu les use cases métier de l'espace connecté, assuré ou gestionnaire : le besoin, puis un ou deux exemples avec la règle d'assurance de chaque étape.
 
 Repartir de zéro (efface les données de démonstration) : `docker compose down -v`.
 
@@ -53,16 +53,29 @@ En développement, le producteur enregistre lui-même son schéma. En production
 | Service | Responsabilité | API |
 |---|---|---|
 | `souscription-service` | Formules, tarification, devis, contrôle de la souscription | `/api/souscriptions`, `/api/devis` |
-| `contrat-service` | Création du contrat, signature, renonciation, suspension, résiliation | `/api/contrats` |
+| `contrat-service` | Création du contrat, signature, avenants, renonciation, suspension, résiliation | `/api/contrats` |
 | `sinistre-service` | Déclaration, instruction, indemnisation | `/api/sinistres` |
 | `quittance-service` | Quittancement (Spring Batch), paiements, impayés | `/api/quittances` |
 | `communication-service` | Notifications, chatbot, journal des évènements | `/api/communication` |
 
-Du devis au contrat : quand l'assuré valide son devis, souscription-service appelle `POST /interne/contrats` sur contrat-service, qui crée le contrat à signer et envoie le code. Kong n'expose pas cette adresse. En cas de panne, l'assuré reçoit une erreur 503 et son devis reste valable.
+Du devis au contrat : quand l'assuré valide son devis, souscription-service appelle `POST /interne/contrats` sur contrat-service, qui crée le contrat à signer. Kong n'expose pas cette adresse. En cas de panne, l'assuré reçoit une erreur 503 et son devis reste valable.
+
+Avenant : souscription-service recalcule le prix, puis appelle `POST /interne/contrats/{id}/avenants`. contrat-service garde l'avant et l'après dans la table `avenant` et publie `CONTRAT_MODIFIE`, lu par sinistre-, quittance- et communication-service. Un appel renvoyé porte le même identifiant : l'avenant n'est créé qu'une fois.
 
 - `backend/commun` : sécurité, gestion des exceptions, outbox transactionnel, configuration Kafka, schémas Avro.
 - `infra/` : routes Kong, bases, realm et thème Keycloak, Logstash, Kibana.
-- `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` contrôle chaque branche et pull request, `cd.yml` déploie sur EKS après le merge sur `main`.
+- `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` contrôle chaque pull request, `cd.yml` prépare la livraison en intégration après le merge sur `main` (inactive par défaut).
+
+### Signature avec Yousign (simulé)
+
+`infra/yousign` remplace le prestataire : mêmes chemins, mêmes champs et même webhook signé que l'API v3 de Yousign, sans valeur juridique.
+
+1. L'assuré clique sur « Signer avec Yousign ». contrat-service crée le PDF, puis fait quatre appels REST : créer la demande, joindre le PDF, ajouter le signataire, activer.
+2. L'assuré signe sur la page du prestataire (http://localhost:8093), puis revient dans l'application.
+3. Yousign appelle `POST /api/contrats/webhooks/yousign`, sans jeton. contrat-service vérifie la signature HMAC-SHA256 du corps, active le contrat et publie `CONTRAT_SOUSCRIT`.
+
+Un webhook falsifié reçoit 401, un webhook reçu deux fois est ignoré. En cas d'échec, le simulateur le renvoie jusqu'à 8 fois, avec des délais raccourcis.
+Réglages : `YOUSIGN_ACTIF`, `YOUSIGN_URL`, `YOUSIGN_CLE_API`, `YOUSIGN_SECRET_WEBHOOK`, `YOUSIGN_URL_RETOUR`. Avec `YOUSIGN_ACTIF=false` (valeur par défaut, dont Kubernetes), le contrat se signe avec le code à 6 chiffres.
 
 ### Sécurité d'un appel /api
 
@@ -103,12 +116,13 @@ le changer hors d'un poste de développement. Pour lancer un service hors de Doc
 |---|---|
 | Tarif auto | Surprime novice +100 %, +50 %, +25 % ; refus si malus > 1,50 ou 3 sinistres responsables |
 | Devis | Valable 30 jours, utilisable une seule fois |
-| Signature | Code à 6 chiffres, 10 minutes, 3 essais |
+| Signature | Chez Yousign (simulé), lien valable 7 jours. Sans Yousign : code à 6 chiffres, 10 minutes, 3 essais |
+| Avenant | Contrat actif seulement ; prix recalculé ; garanties le lendemain ; montant dès la prochaine quittance créée. Un sinistre antérieur garde les anciennes garanties |
 | Fin de contrat | Renonciation 14 jours ; résiliation après 1 an, effet 1 mois plus tard |
 | Sinistre | Déclaration sous 2 jours ouvrés (vol) ou 5 ; indemnité = dommages - vétusté - franchise |
 | Impayé | Mise en demeure à J+10, suspension 30 jours après, résiliation 10 jours après. Après paiement, garanties rétablies le lendemain, jamais pour le passé |
 
-Simplifications : signature, SMS et paiement sont simulés ; les jours fériés ne sont pas exclus des délais.
+Simplifications : un avenant est validé en ligne, sans signature Yousign ni régularisation au prorata de la période déjà facturée ; signature, SMS et paiement sont simulés ; les jours fériés ne sont pas exclus des délais.
 
 ## Développer
 
@@ -153,7 +167,40 @@ SPRING_PROFILES_ACTIVE=logstash docker compose --profile elk up -d
 
 **CI** : `gitleaks`, puis tests unitaires, puis tests d'intégration, puis couverture et SonarQube. Pour activer l'analyse, définir dans GitHub la variable `SONAR_HOST_URL` et le secret `SONAR_TOKEN`.
 
-**CD** : sautée tant que les variables `EKS_CLUSTER` et `EKS_HOTE` sont absentes. Elle a aussi besoin des secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et `EKS_SECRETS_ENV` (contenu : `k8s/overlays/local/secrets.env.exemple`, avec de vrais mots de passe). PostgreSQL, Kafka et Keycloak y tournent à une seule instance, avec les comptes de démonstration : ne pas y mettre de vraies données.
+### Du code au déploiement
+
+```bash
+git switch main && git pull                    # partir de la dernière version de main
+git switch -c feature/SCRUM-123                # une branche par US
+# ... développement et commits ...
+git fetch origin && git rebase origin/main     # reprendre main, résoudre les conflits
+git push --force-with-lease -u origin feature/SCRUM-123
+gh pr create --base main                       # la pull request déclenche la CI
+```
+
+1. **CI** (`ci.yml`), à la création de la pull request : Gitleaks, tests unitaires, tests d'intégration, SonarQube.
+2. **Revue de code** par le tech lead ou un développeur, puis merge dans `main`.
+3. **CD** (`cd.yml`), au merge : une image Docker par service, poussée dans le registre avec le tag `sha-<commit>`.
+4. **GitOps** : un job écrit ce tag (`newTag`) dans `k8s/overlays/integration/kustomization.yaml`, sur la branche `gitops/integration`. `main` est protégée et n'est jamais modifiée par un robot.
+5. **Argo CD** (`k8s/argocd/integration.yaml`) voit le changement et déploie en intégration. GitHub n'a aucun accès au cluster.
+
+### Déploiement continu
+
+La CD est écrite mais **inactive** : elle est sautée tant que la variable GitHub `CD_ACTIVE` ne vaut pas `true`. Pour l'activer :
+
+- dans GitHub : les secrets `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN`, la variable `CD_ACTIVE`, et `INTEGRATION_HOTE` pour une adresse publique ;
+- dans un cluster où Argo CD est installé, une seule fois :
+
+```bash
+# Les fichiers de Kong et Keycloak viennent de infra/ : Argo CD doit y avoir accès
+kubectl -n argocd patch configmap argocd-cm --type merge -p '{"data":{"kustomize.buildOptions":"--load-restrictor LoadRestrictionsNone"}}'
+# Les mots de passe ne sont pas dans Git
+kubectl create namespace iard
+kubectl -n iard create secret generic iard-secrets --from-env-file=k8s/overlays/local/secrets.env
+kubectl apply -f k8s/argocd/integration.yaml
+```
+
+PostgreSQL, Kafka et Keycloak y tournent avec les comptes de démonstration : ne pas y mettre de vraies données.
 
 **Kubernetes** : vérifier d'abord le cluster ciblé avec `kubectl config current-context`.
 
@@ -172,7 +219,7 @@ kubectl kustomize k8s/overlays/local --load-restrictor LoadRestrictionsNone | ku
 - N'importe quel pod peut recevoir l'appel : le verrou (`verrou_traitement`) et l'état du batch sont en base. Un appel répété ne relance rien.
 - Le batch échoue ou son pod s'arrête : il reprend au dernier lot validé, éventuellement sur un autre pod.
 - `/interne` n'est pas routé par Kong et exige `PASSERELLE_SECRET`.
-- Avec Docker Compose, les horaires `@Scheduled` restent actifs ; dans le cluster, `CRON_GENERATION=-` et `CRON_RELANCES=-` les désactivent.
+- Aucun horaire de batch dans le code Java : ils sont seulement dans les CronJobs. Avec Docker Compose, rien ne se lance tout seul : la génération se lance depuis l'écran « Traitements », les relances par l'API.
 
 ```bash
 kubectl -n iard create job essai --from=cronjob/generation-quittances   # lancer sans attendre le 20
