@@ -1,0 +1,46 @@
+# Argo CD : déploiement automatique de l'environnement d'intégration.
+# Il surveille la branche gitops/integration, mise à jour par la CD après chaque merge (.github/workflows/cd.yml).
+#
+# À appliquer une seule fois, dans un cluster où Argo CD est installé (voir README, « Déploiement continu »).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: iard
+  namespace: argocd
+spec:
+  description: Assurance IARD
+  # Rien d'autre que ce dépôt, et rien en dehors du namespace iard
+  sourceRepos: [https://github.com/fouziasalah1005-bot/assurance-novaria.git]
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: iard }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: iard-integration
+  namespace: argocd
+spec:
+  project: iard
+  source:
+    repoURL: https://github.com/fouziasalah1005-bot/assurance-novaria.git
+    targetRevision: gitops/integration
+    path: k8s/overlays/integration
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: iard
+  syncPolicy:
+    automated:
+      prune: true      # une ressource supprimée du dépôt est supprimée du cluster
+      selfHeal: true   # une modification faite à la main dans le cluster est annulée
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+  # Le nombre de pods appartient à l'autoscaling (HorizontalPodAutoscaler), pas au dépôt
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]

@@ -1,44 +1,45 @@
-# CD : à chaque merge (push) sur main, déploiement sur EKS.
+# CD : à chaque merge sur main, livraison en intégration, en GitOps.
 #
-# Les contrôles (gitleaks, tests, Sonar) sont faits par la CI (ci.yml) sur la branche et la pull request,
-# avant le merge : la CD ne les relance pas.
+# Les contrôles (gitleaks, tests, Sonar) sont faits par la CI (ci.yml) sur la pull request, avant le merge.
 #
-#   1. images      → buildx multi-architecture (amd64 + arm64) et push sur Docker Hub, tag sha-<commit>
-#   2. deploiement → kubectl apply de k8s/overlays/eks avec ces images, puis vérification du déploiement
+#   1. images  → une image Docker par service, poussée dans le registre avec le tag sha-<commit>
+#   2. gitops  → écrit ce tag dans k8s/overlays/integration/kustomization.yaml, sur la branche gitops/integration
+#   3. Argo CD → installé dans le cluster, il surveille cette branche et déploie (k8s/argocd/integration.yaml)
 #
-# Tant que les variables EKS_CLUSTER et EKS_HOTE sont absentes, toute la CD est sautée (skipped).
+# GitHub n'a donc aucun accès au cluster : c'est Argo CD qui vient lire le dépôt.
 #
+# Pourquoi une branche dédiée ? main est protégée : on n'y entre que par une pull request validée.
+# gitops/integration contient exactement main, plus le tag des images : un commit par livraison.
+#
+# Rien ne s'exécute tant que la variable CD_ACTIVE ne vaut pas « true ».
 # Variables GitHub (Settings > Secrets and variables > Actions > Variables) :
-#   EKS_CLUSTER  → nom du cluster
-#   EKS_HOTE     → adresse publique du site, sans https://
+#   CD_ACTIVE         → true pour activer la CD
+#   INTEGRATION_HOTE  → facultatif : adresse publique de l'intégration, sans https:// (visible dans le dépôt)
 # Secrets GitHub (même page, onglet Secrets) :
-#   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN        → push des images
-#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   → accès au cluster EKS
-#   EKS_SECRETS_ENV                            → contenu du fichier secrets.env (modèle : k8s/overlays/local/secrets.env.exemple)
+#   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN → push des images
 name: CD
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
-# Un seul déploiement à la fois ; un merge arrivé pendant un déploiement attend son tour
+# Une seule livraison à la fois ; un merge arrivé pendant une livraison attend son tour
 concurrency:
-  group: deploiement-eks
+  group: livraison-integration
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
-  AWS_REGION: eu-west-3
-  NAMESPACE: iard
   IMAGE_PREFIX: fouziasalah/iard-
 
 jobs:
   images:
     name: Image ${{ matrix.image }}
-    if: vars.EKS_CLUSTER != '' && vars.EKS_HOTE != ''
+    if: vars.CD_ACTIVE == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -52,10 +53,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Buildx multi-architecture : une seule image (un seul tag) qui contient une variante amd64 et une variante arm64.
-      # Docker choisit automatiquement la bonne : arm64 sur les nœuds Graviton d'EKS, amd64 sur un PC Intel/AMD.
-      # Le stage de build tourne sur le processeur du runner (--platform=$BUILDPLATFORM) : le jar et les fichiers
-      # Angular sont les mêmes partout. QEMU ne sert qu'aux éventuelles commandes du stage final.
+      # Une seule image (un seul tag) qui contient une variante amd64 et une variante arm64.
+      # Le stage de build tourne sur le processeur du runner (--platform=$BUILDPLATFORM) ; QEMU ne sert qu'au stage final.
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
@@ -74,63 +73,19 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-  deploiement:
-    name: Déploiement EKS
+  # Ne démarre que si les 6 images sont dans le registre
+  gitops:
+    name: Mise à jour du SHA (GitOps)
     needs: images
     runs-on: ubuntu-latest
-    environment:
-      name: eks
-      url: https://${{ vars.EKS_HOTE }}
-    env:
-      EKS_CLUSTER: ${{ vars.EKS_CLUSTER }}
-      EKS_HOTE: ${{ vars.EKS_HOTE }}
+    permissions:
+      contents: write   # pousser sur la branche gitops/integration
     steps:
       - uses: actions/checkout@v4
-
-      - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          fetch-depth: 0
 
-      - name: Connexion au cluster
-        run: |
-          aws eks update-kubeconfig --name "$EKS_CLUSTER" --region "$AWS_REGION"
-          kubectl config current-context
-
-      # Fichier ignoré par Git, recréé à partir du secret GitHub (jamais affiché dans les logs)
-      - name: Fichier de secrets
+      - name: Écrire le SHA des images dans le dépôt
         env:
-          EKS_SECRETS_ENV: ${{ secrets.EKS_SECRETS_ENV }}
-        run: |
-          test -n "$EKS_SECRETS_ENV" || { echo "::error::Secret EKS_SECRETS_ENV absent"; exit 1; }
-          printf '%s\n' "$EKS_SECRETS_ENV" > k8s/overlays/eks/secrets.env
-
-      # Les images de ce commit remplacent les tags écrits dans kustomization.yaml (modification locale au runner)
-      - name: Images du commit
-        working-directory: k8s/overlays/eks
-        run: |
-          TAG="sha-${GITHUB_SHA}" yq -i '.images[].newTag = strenv(TAG)' kustomization.yaml
-          yq '.images' kustomization.yaml
-
-      # L'adresse de développement http://iard.localhost devient l'adresse publique en HTTPS
-      # (Ingress, CORS de Kong, émetteur des jetons et redirections Keycloak)
-      - name: Appliquer les manifestes
-        run: |
-          kubectl kustomize k8s/overlays/eks --load-restrictor LoadRestrictionsNone \
-            | sed -e "s#http://iard\.localhost#https://$EKS_HOTE#g" -e "s#iard\.localhost#$EKS_HOTE#g" > manifestes.yaml
-          kubectl apply -f manifestes.yaml
-
-      - name: Attendre la fin du déploiement
-        run: |
-          kubectl -n "$NAMESPACE" rollout status statefulset/kafka --timeout=6m
-          for deploiement in postgres schema-registry keycloak souscription-service contrat-service sinistre-service quittance-service communication-service frontend kong; do
-            kubectl -n "$NAMESPACE" rollout status "deployment/$deploiement" --timeout=6m
-          done
-          kubectl -n "$NAMESPACE" get pods
-
-      - name: Vérification du site
-        run: |
-          test "$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-delay 15 --retry-all-errors "https://$EKS_HOTE/")" = 200
-          test "$(curl -s -o /dev/null -w '%{http_code}' "https://$EKS_HOTE/api/contrats")" = 401
-          echo "Site 200, API protégée (401 sans jeton)"
+          HOTE: ${{ vars.INTEGRATION_HOTE }}
+        run: sh .github/scripts/maj-gitops.sh "sha-${GITHUB_SHA}"

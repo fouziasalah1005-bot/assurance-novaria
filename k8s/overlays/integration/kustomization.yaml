@@ -1,5 +1,6 @@
-# Déploiement de démonstration sur un cluster EKS partagé, namespace iard. Lancé par la CD (.github/workflows/cd.yml).
-# La CD remplace http://iard.localhost par l'adresse publique (variable GitHub EKS_HOTE) et les tags par ceux du commit.
+# Environnement d'intégration, namespace iard. Déployé par Argo CD (k8s/argocd/integration.yaml), jamais à la main.
+# newTag est la propriété mise à jour par la CD après chaque merge, sur la branche gitops/integration : c'est elle
+# qu'Argo CD surveille. Sur main, elle garde la valeur « a-remplacer ».
 #
 # Tout supprimer : kubectl delete namespace iard
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -21,10 +22,7 @@ configMapGenerator:
   - name: iard-config
     behavior: merge
     literals: [DEMO_DONNEES=true]
-# Fichier non versionné, écrit par la CD à partir du secret GitHub EKS_SECRETS_ENV
-secretGenerator:
-  - name: iard-secrets
-    envs: [secrets.env]
+# Le secret iard-secrets n'est pas ici : aucun mot de passe dans Git. Il est créé une fois dans le cluster (voir README).
 patches:
   - path: patches.yaml
   # Cluster partagé : une instance par service, deux au plus en cas de charge
