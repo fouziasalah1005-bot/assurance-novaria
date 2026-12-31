@@ -34,7 +34,8 @@ public class InstructionService {
                     "« %s » ne correspond pas au contrat %s.".formatted(demande.type().getLibelle(), contrat.getNumero()));
         }
         Sinistre sinistre = mapper.versEntite(numero, contrat, demande,
-                couverture.analyser(contrat, demande.type(), demande.dateSurvenance(), jour), jour);
+                couverture.analyser(contrat, demande.type(), demande.dateSurvenance(), jour),
+                AnalyseCouvertureService.conditionsLe(contrat, demande.dateSurvenance()).franchise(), jour);
         sinistre.getEtapes().add(
                 new EtapeSinistre(sinistre.getStatut(), instant, contrat.getNomAssure(), "Déclaration en ligne"));
         return sinistre;

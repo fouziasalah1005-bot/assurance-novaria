@@ -51,7 +51,7 @@ public class ContratMapper {
                 c.getIbanFin(), c.getDateEffet(), c.getDateFin(), c.getSuspenduDepuis(), c.getStatut(),
                 c.getMotifFin(), c.getSigneLe(), c.getEmpreinteSignature(), droits.finRenonciation(),
                 droits.renonciationPossible(), droits.resiliationPossible(), droits.resiliablePartirDu(),
-                signatureYousign, c.isSigneParYousign());
+                signatureYousign, c.isSigneParYousign(), droits.modificationPossible());
     }
 
     public ContratEvenement versEvenement(Contrat c) {

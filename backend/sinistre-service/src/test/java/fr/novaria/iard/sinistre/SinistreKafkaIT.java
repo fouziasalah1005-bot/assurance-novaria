@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +84,32 @@ class SinistreKafkaIT {
         // When / Then
         assertThat(declarer(id, jour.minusDays(2)).resume().garantieAcquise()).isFalse();
         assertThat(declarer(id, jour.minusDays(8)).resume().garantieAcquise()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Avenant reçu par Kafka : un sinistre antérieur garde les anciennes garanties et l'ancienne franchise")
+    void sinistreAvantUnAvenant() {
+        // Given : le bris de glace est ajouté par un avenant il y a 3 jours
+        UUID id = UUID.randomUUID();
+        Instant avenant = Instant.now().minus(Duration.ofDays(3));
+        LocalDate jourAvenant = LocalDate.ofInstant(avenant, ZoneId.of("Europe/Paris"));
+        ContratEvenement apres = contrat(id, null);
+        envoyer("CONTRAT_SOUSCRIT", new ContratEvenement(id, "CTR-IT", "claire", "Claire", "AUTO", "TIERS", "Clio",
+                Set.of("ASSISTANCE"), new BigDecimal("300"), "ANNUEL", BigDecimal.TEN, apres.dateEffet(), null, null,
+                "ACTIF", null), avenant.minusSeconds(3600));
+        envoyer("CONTRAT_MODIFIE", apres, avenant);
+        await().atMost(ATTENTE).until(() -> contrats.findById(id)
+                .filter(c -> c.getGaranties().equals("BRIS_DE_GLACE")).isPresent());
+
+        // When
+        SinistreDetailDto leJourMeme = declarer(id, jourAvenant);
+        SinistreDetailDto leLendemain = declarer(id, jourAvenant.plusDays(1));
+
+        // Then
+        assertThat(leJourMeme.resume().garantieAcquise()).isFalse();
+        assertThat(leJourMeme.franchise()).isEqualByComparingTo("300");
+        assertThat(leLendemain.resume().garantieAcquise()).isTrue();
+        assertThat(leLendemain.franchise()).isEqualByComparingTo("10");
     }
 
     private void envoyer(String type, ContratEvenement contrat, Instant date) {

@@ -36,7 +36,7 @@ public class CycleVieContratService {
 
     public DroitsContratDto droits(Contrat contrat, LocalDate jour) {
         return new DroitsContratDto(finRenonciation(contrat), renonciationPossible(contrat, jour),
-                resiliationPossible(contrat, jour), contrat.getDateEffet().plusYears(1));
+                resiliationPossible(contrat, jour), contrat.getDateEffet().plusYears(1), modificationPossible(contrat));
     }
 
     /** Vente à distance : 14 jours calendaires pour changer d'avis après la signature. */
@@ -70,6 +70,19 @@ public class CycleVieContratService {
     public void resilierParAssureur(Contrat contrat, MotifFin motif, LocalDate jour) {
         exiger(enVigueur(contrat), "CONTRAT_NON_EN_VIGUEUR", "Seul un contrat en vigueur peut être résilié.");
         terminer(contrat, jour, motif, jour);
+    }
+
+    /** Un contrat suspendu doit d'abord être régularisé ; un contrat qui se termine n'est plus modifié. */
+    public boolean modificationPossible(Contrat contrat) {
+        return contrat.getStatut() == StatutContrat.ACTIF && contrat.getDateFin() == null;
+    }
+
+    /** Le lendemain, et jamais avant le début du contrat : une garantie ne s'ajoute pas après un sinistre. */
+    public LocalDate dateEffetAvenant(Contrat contrat, LocalDate jour) {
+        exiger(modificationPossible(contrat), "MODIFICATION_IMPOSSIBLE",
+                "Seul un contrat actif, à jour de ses paiements et sans résiliation prévue peut être modifié.");
+        LocalDate demain = jour.plusDays(1);
+        return demain.isBefore(contrat.getDateEffet()) ? contrat.getDateEffet() : demain;
     }
 
     public void suspendre(Contrat contrat, LocalDate depuis) {

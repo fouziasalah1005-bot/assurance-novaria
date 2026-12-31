@@ -5,14 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import fr.novaria.iard.commun.dto.DemandeAvenantDto;
 import fr.novaria.iard.commun.dto.DemandeContratDto;
 import fr.novaria.iard.commun.exception.ServiceIndisponibleException;
 import fr.novaria.iard.commun.securite.Utilisateur;
+import fr.novaria.iard.souscription.exception.SouscriptionRefuseeException;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -49,5 +53,20 @@ class ContratClientTest {
 
         // When / Then
         assertThatThrownBy(() -> client.creer(DEMANDE, CLAIRE)).isInstanceOf(ServiceIndisponibleException.class);
+    }
+
+    @Test
+    @DisplayName("Avenant refusé par contrat-service : l'assuré reçoit le motif, pas « service indisponible »")
+    void avenantRefuse() {
+        // Given
+        UUID id = UUID.randomUUID();
+        serveur.expect(requestTo("http://contrat/interne/contrats/" + id + "/avenants"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                        .body("{\"status\":422,\"detail\":\"Contrat suspendu\"}"));
+        DemandeAvenantDto demande = new DemandeAvenantDto(UUID.randomUUID(), "TIERS", "Au tiers", null, null, null, null, null);
+
+        // When / Then
+        assertThatThrownBy(() -> client.modifier(id, demande, CLAIRE)).isInstanceOf(SouscriptionRefuseeException.class)
+                .hasMessage("Contrat suspendu");
     }
 }

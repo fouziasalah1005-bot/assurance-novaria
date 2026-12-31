@@ -46,4 +46,9 @@ public class ContratProjete {
     @ElementCollection
     @CollectionTable(name = "suspension_contrat", joinColumns = @JoinColumn(name = "contrat_id"))
     private Set<PeriodeSuspension> suspensionsPassees = new HashSet<>();
+    /** Garanties et franchises remplacées par un avenant. */
+    @Builder.Default
+    @ElementCollection
+    @CollectionTable(name = "conditions_contrat", joinColumns = @JoinColumn(name = "contrat_id"))
+    private Set<ConditionsGarantie> conditionsPassees = new HashSet<>();
 }

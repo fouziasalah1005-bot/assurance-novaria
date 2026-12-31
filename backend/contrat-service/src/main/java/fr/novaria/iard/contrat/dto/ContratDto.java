@@ -17,5 +17,5 @@ public record ContratDto(
         LocalDate dateEffet, LocalDate dateFin, LocalDate suspenduDepuis, StatutContrat statut,
         MotifFin motifFin, Instant signeLe, String empreinteSignature, LocalDate finRenonciation,
         boolean renonciationPossible, boolean resiliationPossible, LocalDate resiliablePartirDu,
-        boolean signatureYousign, boolean documentSigne) {
+        boolean signatureYousign, boolean documentSigne, boolean modificationPossible) {
 }

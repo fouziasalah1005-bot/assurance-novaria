@@ -102,6 +102,21 @@ class EvenementServiceTest {
         assertThat(texte.getAllValues()).allMatch(t -> t.contains("prend fin le 02/04/2026"));
     }
 
+    @Test
+    @DisplayName("Avenant : l'assuré et les gestionnaires connaissent le montant des prochaines échéances")
+    void contratModifie() {
+        // Given : un message jamais reçu
+        nouveauMessage();
+
+        // When
+        service.traiterContrat(contrat("CONTRAT_MODIFIE", "ACTIF"));
+
+        // Then
+        verifierNotifications(2);
+        assertThat(destinataire.getAllValues()).containsExactly("claire", Notification.GESTIONNAIRES);
+        assertThat(texte.getAllValues()).allMatch(t -> t.contains("prochaines échéances") && t.matches(".*\\d,\\d{2} €\\."));
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "CONTRAT_SUSPENDU  | Garanties suspendues | ne vous couvre plus   | /quittances",
