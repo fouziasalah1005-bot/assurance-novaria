@@ -59,6 +59,7 @@ public class Contrat {
     private MotifFin motifFin;
     private Instant signeLe;
     private String empreinteSignature;
+    private boolean signeParYousign;
     private Instant creeLe;
     @Version
     private long version;

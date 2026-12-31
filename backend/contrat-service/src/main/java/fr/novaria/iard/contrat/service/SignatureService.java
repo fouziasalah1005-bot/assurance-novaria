@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Signature électronique simulée : code à 6 chiffres, valable 10 minutes et 3 essais, puis empreinte SHA-256
- * des éléments signés. En production, cette classe serait remplacée par un prestataire qualifié eIDAS.
+ * des éléments signés. Utilisée quand Yousign est désactivé : voir SignatureYousignService.
  */
 @Service
 @RequiredArgsConstructor

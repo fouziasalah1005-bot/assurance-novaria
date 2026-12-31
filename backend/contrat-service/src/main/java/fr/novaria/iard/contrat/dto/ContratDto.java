@@ -16,5 +16,6 @@ public record ContratDto(
         BigDecimal primeTtc, BigDecimal montantEcheance, BigDecimal franchise, String ibanFin,
         LocalDate dateEffet, LocalDate dateFin, LocalDate suspenduDepuis, StatutContrat statut,
         MotifFin motifFin, Instant signeLe, String empreinteSignature, LocalDate finRenonciation,
-        boolean renonciationPossible, boolean resiliationPossible, LocalDate resiliablePartirDu) {
+        boolean renonciationPossible, boolean resiliationPossible, LocalDate resiliablePartirDu,
+        boolean signatureYousign, boolean documentSigne) {
 }
