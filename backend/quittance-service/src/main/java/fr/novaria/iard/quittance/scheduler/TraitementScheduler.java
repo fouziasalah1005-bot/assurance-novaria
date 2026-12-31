@@ -6,24 +6,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Déclenchements automatiques ; les horaires sont dans application.yml. Sur Kubernetes, les deux premiers sont
- * désactivés (« - ») : des CronJobs appellent l'API à la place. La surveillance reste active dans chaque pod.
+ * Surveillance, active dans chaque pod : reprend un traitement interrompu par l'arrêt d'un pod.
+ * Aucun horaire ici : ils sont dans les CronJobs Kubernetes (k8s/base/quittance-cronjobs.yaml), qui appellent l'API.
  */
 @Component
 @RequiredArgsConstructor
 public class TraitementScheduler {
 
     private final TraitementService traitements;
-
-    @Scheduled(cron = "${iard.traitements.cron-generation}", zone = "Europe/Paris")
-    void generationMensuelle() {
-        traitements.planifierGeneration(null);
-    }
-
-    @Scheduled(cron = "${iard.traitements.cron-relances}", zone = "Europe/Paris")
-    void relancesQuotidiennes() {
-        traitements.planifierRelances(null);
-    }
 
     @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
     void reprendreInterrompues() {

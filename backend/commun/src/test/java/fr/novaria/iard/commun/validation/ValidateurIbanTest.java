@@ -1,4 +1,4 @@
-package fr.novaria.iard.souscription.service;
+package fr.novaria.iard.commun.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

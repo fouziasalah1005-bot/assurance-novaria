@@ -3,11 +3,17 @@ package fr.novaria.iard.quittance.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import fr.novaria.iard.commun.exception.RegleMetierException;
+import fr.novaria.iard.quittance.batch.config.PolitiqueReessai;
+import fr.novaria.iard.quittance.batch.writer.EcritureQuittancesWriter;
 import fr.novaria.iard.quittance.dto.ExecutionDto;
 import fr.novaria.iard.quittance.entity.ContratAFacturer;
-import fr.novaria.iard.quittance.enums.IncidentSimule;
 import fr.novaria.iard.quittance.enums.StatutQuittance;
 import fr.novaria.iard.quittance.mapper.QuittanceMapper;
 import fr.novaria.iard.quittance.repository.QuittanceRepository;
@@ -24,10 +30,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Stubber;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -53,6 +62,9 @@ class GenerationQuittancesIT {
     private QuittanceMapper mapper;
     @Autowired
     private JdbcTemplate jdbc;
+    /** Le vrai writer, que certains tests font échouer au 5e lot. */
+    @MockitoSpyBean
+    private EcritureQuittancesWriter writer;
 
     @BeforeEach
     void portefeuille() {
@@ -62,10 +74,18 @@ class GenerationQuittancesIT {
     }
 
     @Test
-    @DisplayName("Retry : une erreur passagère est rejouée sans perte ni doublon")
-    void erreurPassagere() {
+    @DisplayName("Retry : un délai dépassé en base est rejoué sans perte ni doublon")
+    void delaiDepasse() {
+        // Given : au 5e lot, une vraie requête trop lente, annulée par PostgreSQL au bout d'une seconde
+        JdbcTemplate lent = new JdbcTemplate(jdbc.getDataSource());
+        lent.setQueryTimeout(1);
+        quatreLotsPuis().doAnswer(appel -> {
+            lent.execute("select pg_sleep(5)");
+            return null;
+        }).doCallRealMethod().when(writer).write(any());
+
         // When
-        ExecutionDto e = executer(IncidentSimule.ERREUR_PASSAGERE, "COMPLETED");
+        ExecutionDto e = executer();
 
         // Then
         assertThat(e.nouveauxEssais()).isEqualTo(1);
@@ -78,15 +98,43 @@ class GenerationQuittancesIT {
     }
 
     @Test
+    @DisplayName("Retry : après 3 essais sans succès, le job échoue et reste reprenable")
+    void troisEssaisAuPlus() {
+        // Given : au 5e lot, la base ne répond plus à temps
+        quatreLotsPuis().doThrow(new QueryTimeoutException("Délai dépassé")).when(writer).write(any());
+
+        // When
+        ExecutionDto echec = executer("FAILED");
+
+        // Then : 4 lots réussis, puis 3 essais du 5e
+        verify(writer, times(4 + PolitiqueReessai.ESSAIS_MAX)).write(any());
+        assertThat(echec.reprenable()).isTrue();
+        assertThat(echec.cause()).contains("Délai dépassé");
+        reset(writer);
+    }
+
+    @Test
+    @DisplayName("Skip : au-delà de 100 contrats écartés, le job échoue")
+    void tropDeContratsEcartes() {
+        // Given : 101 contrats avec un IBAN incorrect
+        jdbc.update("""
+                update contrat_a_facturer set iban = 'FR7630006000011234567890188'
+                where id in (select id from contrat_a_facturer order by iban, id limit 101)""");
+
+        // When / Then
+        assertThat(executer("FAILED").reprenable()).isTrue();
+    }
+
+    @Test
     @DisplayName("Reprise manuelle : repart du 5e lot, et une seule fois")
     void repriseApresPanne() {
         // Given : un batch arrêté au 5e lot
-        ExecutionDto echec = executer(IncidentSimule.PANNE, "FAILED");
+        ExecutionDto echec = executerAvecPanne();
         long avant = compter("quittance");
 
         assertThat(avant).isPositive().isEqualTo(echec.creees());
         assertThat(echec.reprenable()).isTrue();
-        assertThat(echec.cause()).isEqualTo("Panne simulée au 5e lot");
+        assertThat(echec.cause()).isEqualTo("Panne au 5e lot");
 
         // When
         ExecutionDto reprise = attendre(traitements.reprendre(echec.id()).execution(), "COMPLETED");
@@ -104,7 +152,7 @@ class GenerationQuittancesIT {
     @DisplayName("Arrêt brutal : l'exécution abandonnée est clôturée puis reprise automatiquement")
     void repriseApresArretBrutal() {
         // Given : un batch dont le service a été tué
-        long id = executer(IncidentSimule.PANNE, "FAILED").id();
+        long id = executerAvecPanne().id();
         // État laissé en base par un service tué en plein traitement
         LocalDateTime ilYaDixMinutes = LocalDateTime.now().minusMinutes(10);
         for (String table : List.of("batch_job_execution", "batch_step_execution")) {
@@ -114,7 +162,7 @@ class GenerationQuittancesIT {
         }
 
         // When / Then : un nouveau lancement est refusé
-        assertThatThrownBy(() -> traitements.genererQuittances(YearMonth.now(), IncidentSimule.AUCUN))
+        assertThatThrownBy(() -> traitements.genererQuittances(YearMonth.now()))
                 .isInstanceOf(RegleMetierException.class);
 
         // When
@@ -129,7 +177,7 @@ class GenerationQuittancesIT {
     }
 
     @Test
-    @DisplayName("5 000 contrats : anomalies ignorées, et aucun doublon si le traitement est relancé")
+    @DisplayName("5 000 contrats : 5 IBAN incorrects écartés (skip), et aucun doublon si le traitement est relancé")
     void volumeEtIdempotence() {
         // When
         ExecutionDto premiere = executer();
@@ -179,11 +227,23 @@ class GenerationQuittancesIT {
     }
 
     private ExecutionDto executer() {
-        return executer(IncidentSimule.AUCUN, "COMPLETED");
+        return executer("COMPLETED");
     }
 
-    private ExecutionDto executer(IncidentSimule incident, String statut) {
-        return attendre(traitements.genererQuittances(YearMonth.now(), incident).execution(), statut);
+    private ExecutionDto executer(String statut) {
+        return attendre(traitements.genererQuittances(YearMonth.now()).execution(), statut);
+    }
+
+    /** Le batch échoue au 5e lot, puis le writer redevient normal. */
+    private ExecutionDto executerAvecPanne() {
+        quatreLotsPuis().doThrow(new IllegalStateException("Panne au 5e lot")).when(writer).write(any());
+        ExecutionDto echec = executer("FAILED");
+        reset(writer);
+        return echec;
+    }
+
+    private static Stubber quatreLotsPuis() {
+        return doCallRealMethod().doCallRealMethod().doCallRealMethod().doCallRealMethod();
     }
 
     private ExecutionDto attendre(long id, String statut) {

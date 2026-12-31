@@ -1,5 +1,6 @@
 package fr.novaria.iard.quittance.service;
 
+import fr.novaria.iard.commun.validation.ValidateurIban;
 import fr.novaria.iard.quittance.entity.ContratAFacturer;
 import fr.novaria.iard.quittance.entity.Quittance;
 import fr.novaria.iard.quittance.exception.AnomalieFacturationException;
@@ -34,9 +35,7 @@ public class FacturationService {
 
     /** Quittance du mois, ou rien si aucune échéance du contrat ne tombe dans la période. */
     public Optional<Quittance> calculer(ContratAFacturer contrat, YearMonth periode) {
-        if (contrat.getMontantEcheance().signum() <= 0) {
-            throw new AnomalieFacturationException(contrat.getNumero());
-        }
+        controler(contrat);
         long mois = ChronoUnit.MONTHS.between(YearMonth.from(contrat.getDateEffet()), periode);
         int intervalle = switch (contrat.getFractionnement()) {
             case "MENSUEL" -> 1;
@@ -53,5 +52,15 @@ public class FacturationService {
         }
         LocalDate fin = contrat.getDateEffet().plusMonths(mois + intervalle).minusDays(1);
         return Optional.of(mapper.versEntite(contrat, debut, fin));
+    }
+
+    /** Une donnée incorrecte écarte le contrat (skip), même sans échéance ce mois-ci : elle est signalée au plus tôt. */
+    private static void controler(ContratAFacturer contrat) {
+        if (contrat.getMontantEcheance().signum() <= 0) {
+            throw AnomalieFacturationException.montantIncorrect(contrat.getNumero());
+        }
+        if (contrat.getIban() != null && !ValidateurIban.estValide(contrat.getIban())) {
+            throw AnomalieFacturationException.ibanIncorrect(contrat.getNumero());
+        }
     }
 }

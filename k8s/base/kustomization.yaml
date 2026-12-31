@@ -31,8 +31,5 @@ configMapGenerator:
       - CONTRAT_SERVICE_URL=http://contrat-service:8081
       - OIDC_EMETTEUR=http://iard.localhost/auth/realms/iard
       - DEMO_DONNEES=false
-      # Horaires internes désactivés : les CronJobs les remplacent
-      - "CRON_GENERATION=-"
-      - "CRON_RELANCES=-"
 labels:
   - pairs: { app.kubernetes.io/part-of: iard }

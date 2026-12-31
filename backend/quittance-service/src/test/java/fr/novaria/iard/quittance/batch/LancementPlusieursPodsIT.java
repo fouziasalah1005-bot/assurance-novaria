@@ -6,7 +6,6 @@ import static org.awaitility.Awaitility.await;
 
 import fr.novaria.iard.quittance.dto.EtatTraitementDto;
 import fr.novaria.iard.quittance.enums.EtatTraitement;
-import fr.novaria.iard.quittance.enums.IncidentSimule;
 import fr.novaria.iard.quittance.exception.TraitementImpossibleException;
 import fr.novaria.iard.quittance.service.ContratAFacturerService;
 import fr.novaria.iard.quittance.service.SuiviTraitementService;
@@ -66,7 +65,7 @@ class LancementPlusieursPodsIT {
     @DisplayName("5 lancements manuels simultanés : un seul démarre, les autres sont refusés")
     void lancementsManuels() throws Exception {
         // When
-        List<Long> lances = simultanement(() -> traitements.genererQuittances(YearMonth.now(), IncidentSimule.AUCUN).execution());
+        List<Long> lances = simultanement(() -> traitements.genererQuittances(YearMonth.now()).execution());
 
         // Then
         assertThat(lances).hasSize(1);

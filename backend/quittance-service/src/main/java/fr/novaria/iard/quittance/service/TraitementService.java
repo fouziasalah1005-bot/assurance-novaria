@@ -3,10 +3,8 @@ package fr.novaria.iard.quittance.service;
 import fr.novaria.iard.commun.exception.RessourceIntrouvableException;
 import fr.novaria.iard.quittance.batch.config.GenerationQuittancesConfiguration;
 import fr.novaria.iard.quittance.batch.config.RelancesImpayesConfiguration;
-import fr.novaria.iard.quittance.batch.writer.IncidentSimuleWriter;
 import fr.novaria.iard.quittance.dto.EtatTraitementDto;
 import fr.novaria.iard.quittance.dto.LancementDto;
-import fr.novaria.iard.quittance.enums.IncidentSimule;
 import fr.novaria.iard.quittance.exception.TraitementImpossibleException;
 import java.time.Clock;
 import java.time.Duration;
@@ -52,14 +50,12 @@ public class TraitementService {
     private final VerrouTraitementService verrou;
     private final Clock horloge;
     private final Duration delaiInactivite;
-    private final boolean demo;
 
     public TraitementService(@Qualifier("lanceurAsynchrone") JobLauncher lanceur, JobExplorer historique,
                              JobRepository depot, @Qualifier(GenerationQuittancesConfiguration.NOM) Job generation,
                              @Qualifier(RelancesImpayesConfiguration.NOM) Job relances, SuiviTraitementService suivi,
                              VerrouTraitementService verrou, Clock horloge,
-                             @Value("${iard.traitements.delai-inactivite}") Duration delaiInactivite,
-                             @Value("${iard.demo:false}") boolean demo) {
+                             @Value("${iard.traitements.delai-inactivite}") Duration delaiInactivite) {
         this.lanceur = lanceur;
         this.historique = historique;
         this.depot = depot;
@@ -69,17 +65,11 @@ public class TraitementService {
         this.verrou = verrou;
         this.horloge = horloge;
         this.delaiInactivite = delaiInactivite;
-        this.demo = demo;
     }
 
     /** Lancement manuel : un horodatage autorise la relance (l'écriture reste idempotente). */
-    public LancementDto genererQuittances(YearMonth periode, IncidentSimule incident) {
-        if (incident != IncidentSimule.AUCUN && !demo) {
-            throw new TraitementImpossibleException("SIMULATION_INTERDITE",
-                    "La simulation d'incident est réservée à la démonstration.");
-        }
+    public LancementDto genererQuittances(YearMonth periode) {
         return lancer(generation, parametresGeneration(periode)
-                .addString(IncidentSimuleWriter.PARAMETRE, incident.name(), false)
                 .addLong("lancement", horloge.millis()).toJobParameters());
     }
 
@@ -217,7 +207,7 @@ public class TraitementService {
         return new JobParametersBuilder().addString("periode", periode.toString());
     }
 
-    /** Les paramètres non identifiants (incident simulé) ne sont pas rejoués à la reprise. */
+    /** Seuls les paramètres identifiants désignent l'instance à reprendre. */
     private static JobParameters identifiants(JobExecution execution) {
         JobParametersBuilder parametres = new JobParametersBuilder();
         execution.getJobParameters().getParameters().forEach((nom, valeur) -> {

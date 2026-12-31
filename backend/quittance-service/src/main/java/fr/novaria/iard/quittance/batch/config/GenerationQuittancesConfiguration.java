@@ -6,7 +6,7 @@ import fr.novaria.iard.quittance.batch.listener.ReessaiListener;
 import fr.novaria.iard.quittance.batch.processor.CalculQuittanceProcessor;
 import fr.novaria.iard.quittance.batch.reader.ContratAFacturerReader;
 import fr.novaria.iard.quittance.batch.tasklet.BilanTasklet;
-import fr.novaria.iard.quittance.batch.writer.IncidentSimuleWriter;
+import fr.novaria.iard.quittance.batch.writer.EcritureQuittancesWriter;
 import fr.novaria.iard.quittance.entity.ContratAFacturer;
 import fr.novaria.iard.quittance.entity.Quittance;
 import fr.novaria.iard.quittance.exception.AnomalieFacturationException;
@@ -35,7 +35,7 @@ public class GenerationQuittancesConfiguration {
 
     @Bean
     Step etapeGeneration(JobRepository depot, PlatformTransactionManager tx, ContratAFacturerReader reader,
-                         CalculQuittanceProcessor processor, IncidentSimuleWriter writer,
+                         CalculQuittanceProcessor processor, EcritureQuittancesWriter writer,
                          ContratIgnoreListener contratsIgnores, ReessaiListener reessais) {
         return new StepBuilder("etapeGeneration", depot)
                 .<ContratAFacturer, Quittance>chunk(TAILLE_LOT, tx)
@@ -43,12 +43,12 @@ public class GenerationQuittancesConfiguration {
                 .processor(processor)
                 .writer(writer)
                 .faultTolerant()
-                // Erreur passagère : le lot est annulé puis rejoué, 3 essais au total
+                // Erreur passagère (délai dépassé, verrou) : le lot est annulé puis rejoué, 3 essais au total
                 .retry(TransientDataAccessException.class)
                 .retryLimit(PolitiqueReessai.ESSAIS_MAX)
                 .backOffPolicy(PolitiqueReessai.attenteCroissante())
                 .listener(reessais)
-                // Erreur définitive sur un contrat : il est écarté, le lot continue
+                // Erreur définitive (IBAN incorrect) : le contrat est écarté, le lot continue. Au 101e, le job échoue
                 .skip(AnomalieFacturationException.class)
                 .skipLimit(ANOMALIES_MAX)
                 .listener(contratsIgnores)

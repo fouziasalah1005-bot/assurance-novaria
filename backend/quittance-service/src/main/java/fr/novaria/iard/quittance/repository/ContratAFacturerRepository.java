@@ -24,14 +24,15 @@ public interface ContratAFacturerRepository extends JpaRepository<ContratAFactur
             """)
     List<ContratAFacturer> aFacturer(LocalDate finPeriode, UUID apres, Limit limite);
 
-    /** Contrats fictifs du test de volume ; un sur 1 000 a volontairement un montant nul. */
+    /** Contrats fictifs du test de volume ; un sur 1 000 a volontairement un IBAN incorrect (clé fausse). */
     @Modifying
     @Query(value = """
             insert into contrat_a_facturer (id, numero, assure_id, nom_assure, fractionnement, montant_echeance,
-                                            date_effet, actif, charge, maj_le)
+                                            iban, date_effet, actif, charge, maj_le)
             select gen_random_uuid(), 'CHG-' || lpad(cast(base.n + i as text), 7, '0'), 'charge',
                    'Assuré fictif ' || i, (array['MENSUEL','TRIMESTRIEL','SEMESTRIEL','ANNUEL'])[1 + i % 4],
-                   case when i % 1000 = 0 then 0 else 15 + i % 60 end,
+                   15 + i % 60,
+                   case when i % 1000 = 0 then 'FR7630006000011234567890188' else 'FR7630006000011234567890189' end,
                    current_date - (i % 700), true, true, now()
             from (select count(*) as n from contrat_a_facturer where charge) base,
                  generate_series(1, cast(:nombre as integer)) i

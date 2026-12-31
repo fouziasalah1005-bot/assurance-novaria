@@ -29,6 +29,8 @@ public class ContratAFacturer {
     private String nomAssure;
     private String fractionnement;
     private BigDecimal montantEcheance;
+    /** Compte à prélever ; null si l'IBAN a déjà été contrôlé à la souscription. */
+    private String iban;
     private LocalDate dateEffet;
     private LocalDate dateFin;
     private boolean actif;
