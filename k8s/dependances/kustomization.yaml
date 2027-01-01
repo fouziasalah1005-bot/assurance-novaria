@@ -1,5 +1,5 @@
 # PostgreSQL, Kafka (3 brokers), Schema Registry et Keycloak, pour un cluster de développement ou de démonstration.
-# Partagés par les overlays « local » et « eks ». Le secret iard-secrets vient de l'overlay.
+# Partagés par les overlays « local » et « integration ». Le secret iard-secrets vient de l'overlay « local », ou du cluster en intégration.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [dependances.yaml]

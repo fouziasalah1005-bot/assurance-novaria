@@ -12,11 +12,6 @@ iard:
     titre: API Quittances
     description: Appels de cotisation, paiements, relances et traitements Spring Batch.
   traitements:
-    # « - » désactive un horaire : sur Kubernetes, un CronJob appelle l'API à la place (k8s/base/quittance-cronjobs.yaml)
-    # Génération des quittances du mois suivant, le 20 de chaque mois à 2 h
-    cron-generation: "${CRON_GENERATION:0 0 2 20 * *}"
-    # Relances des impayés, chaque nuit à 3 h
-    cron-relances: "${CRON_RELANCES:0 0 3 * * *}"
     # Sans aucun lot validé pendant ce délai, une exécution est considérée comme interrompue
     delai-inactivite: 2m
 ---
@@ -26,3 +21,7 @@ spring:
       initialize-schema: always
     job:
       enabled: false
+  jdbc:
+    template:
+      # Une écriture plus longue est annulée : le traitement rejoue le lot (retry)
+      query-timeout: 10s

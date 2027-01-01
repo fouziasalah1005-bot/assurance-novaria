@@ -63,6 +63,13 @@ services:
         strip_path: false
         preserve_host: true
         plugins: *jeton-keycloak
+      # Yousign n'a pas de compte : contrat-service vérifie la signature HMAC du message
+      - name: webhook-yousign
+        paths: ["~/api/contrats/webhooks/yousign$"]
+        methods: [POST]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
       - name: contrats-docs
         paths: ["~/api/contrats/docs(/|$)"]
         regex_priority: 10

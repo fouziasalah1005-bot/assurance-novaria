@@ -3,10 +3,24 @@ spring:
     name: contrat-service
   config:
     import: classpath:commun.yml
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 5s
 server:
   port: 8081
 iard:
   base: contrat
+  securite:
+    # Appelé par Yousign, sans compte : l'origine est prouvée par la signature HMAC du message
+    chemins-publics: /api/contrats/webhooks/yousign
+  yousign:
+    # false : signature par code à 6 chiffres, sans prestataire
+    actif: ${YOUSIGN_ACTIF:false}
+    url: ${YOUSIGN_URL:http://localhost:8093/v3}
+    cle-api: ${YOUSIGN_CLE_API:}
+    secret-webhook: ${YOUSIGN_SECRET_WEBHOOK:}
+    url-retour: ${YOUSIGN_URL_RETOUR:http://localhost:4210/contrats}
   api:
     chemin: contrats
     titre: API Contrats

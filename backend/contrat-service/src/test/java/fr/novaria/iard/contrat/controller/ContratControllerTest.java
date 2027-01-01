@@ -131,6 +131,6 @@ class ContratControllerTest {
         return new ContratDto(ID, "CTR-1", "claire", "Claire Martin", Produit.HABITATION, "CONFORT", "Confort",
                 Fractionnement.MENSUEL, "Appartement", Set.of("VOL"), new BigDecimal("245.64"), new BigDecimal("20.47"),
                 new BigDecimal("200"), "0189", LocalDate.of(2026, 1, 1), null, null, StatutContrat.ACTIF, null, null,
-                null, null, false, false, null);
+                null, null, false, false, null, false, false, true);
     }
 }

@@ -90,6 +90,24 @@ class ContratIT {
                 .andExpect(jsonPath("$.renonciationPossible").value(true));
         assertThat(dernierMessage().getContenu()).contains("CONTRAT_SOUSCRIT");
 
+        // When : avenant, reçu deux fois
+        String avenant = """
+                {"avenantId":"%s","formule":"INTEGRAL","libelleFormule":"Intégral","garanties":["VOL","INCENDIE","ASSISTANCE"],
+                 "franchise":100,"objetAssure":"Maison","primeTtc":480.00,"montantEcheance":40.00}"""
+                .formatted(UUID.randomUUID());
+        for (int envoi = 0; envoi < 2; envoi++) {
+            mvc.perform(post("/interne/contrats/{id}/avenants", contratId).with(assure("claire"))
+                            .contentType(MediaType.APPLICATION_JSON).content(avenant))
+                    // Then
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.numero").value(org.hamcrest.Matchers.endsWith("-A1")));
+        }
+        assertThat(dernierMessage().getContenu()).contains("CONTRAT_MODIFIE");
+        mvc.perform(get("/api/contrats/{id}", contratId).with(assure("claire")))
+                .andExpect(jsonPath("$.montantEcheance").value(40.00)).andExpect(jsonPath("$.garanties", hasSize(3)));
+        mvc.perform(get("/api/contrats/{id}/avenants", contratId).with(assure("claire")))
+                .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].ancienneFormule").value("Confort"));
+        mvc.perform(get("/api/contrats/{id}/avenants", contratId).with(assure("karim"))).andExpect(status().isNotFound());
+
         // When / Then
         // Un autre assuré ne voit pas ce contrat ; un gestionnaire, si
         mvc.perform(get("/api/contrats/{id}", contratId).with(assure("karim"))).andExpect(status().isNotFound());

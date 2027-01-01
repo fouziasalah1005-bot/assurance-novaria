@@ -50,7 +50,7 @@ public class DevisMapper {
         return new DevisDetailDto(versDto(d, statut), lire(d.getDemande()));
     }
 
-    private static String objetAssure(DemandeTarifDto demande) {
+    public static String objetAssure(DemandeTarifDto demande) {
         if (demande.produit() == Produit.AUTO) {
             return demande.auto().vehicule();
         }
@@ -59,7 +59,7 @@ public class DevisMapper {
         return "%s de %d m² (%s)".formatted(type, logement.surface(), logement.codePostal());
     }
 
-    private String ecrire(DemandeTarifDto demande) {
+    public String ecrire(DemandeTarifDto demande) {
         try {
             return json.writeValueAsString(demande);
         } catch (JsonProcessingException e) {
@@ -67,7 +67,7 @@ public class DevisMapper {
         }
     }
 
-    private DemandeTarifDto lire(String demande) {
+    public DemandeTarifDto lire(String demande) {
         try {
             return json.readValue(demande, DemandeTarifDto.class);
         } catch (JsonProcessingException e) {

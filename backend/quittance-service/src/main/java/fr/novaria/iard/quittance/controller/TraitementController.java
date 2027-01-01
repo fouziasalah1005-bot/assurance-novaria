@@ -3,7 +3,6 @@ package fr.novaria.iard.quittance.controller;
 import fr.novaria.iard.quittance.dto.AjoutContratsDto;
 import fr.novaria.iard.quittance.dto.LancementDto;
 import fr.novaria.iard.quittance.dto.SuiviTraitementsDto;
-import fr.novaria.iard.quittance.enums.IncidentSimule;
 import fr.novaria.iard.quittance.service.ContratAFacturerService;
 import fr.novaria.iard.quittance.service.SuiviTraitementService;
 import fr.novaria.iard.quittance.service.TraitementService;
@@ -44,8 +43,8 @@ public class TraitementController {
     @Operation(summary = "Générer les quittances d'un mois", description = "Rejouable sans double facturation.")
     @PostMapping("/generation")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    LancementDto generer(@RequestParam YearMonth periode, @RequestParam(defaultValue = "AUCUN") IncidentSimule incident) {
-        return traitements.genererQuittances(periode, incident);
+    LancementDto generer(@RequestParam YearMonth periode) {
+        return traitements.genererQuittances(periode);
     }
 
     @Operation(summary = "Reprendre une exécution en échec", description = "Repart du dernier lot validé.")

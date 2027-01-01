@@ -14,6 +14,7 @@ import fr.novaria.iard.sinistre.entity.Sinistre;
 import fr.novaria.iard.sinistre.enums.StatutSinistre;
 import fr.novaria.iard.sinistre.enums.TypeSinistre;
 import fr.novaria.iard.sinistre.repository.SinistreRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SinistreMapper {
 
     public Sinistre versEntite(String numero, ContratProjete contrat, DemandeDeclarationDto demande,
-                               AnalyseCouvertureDto analyse, LocalDate declareLe) {
+                               AnalyseCouvertureDto analyse, BigDecimal franchise, LocalDate declareLe) {
         return Sinistre.builder()
                 .id(UUID.randomUUID())
                 .numero(numero)
@@ -36,7 +37,7 @@ public class SinistreMapper {
                 .lieu(demande.lieu().trim())
                 .description(demande.description().trim())
                 .montantEstime(demande.montantEstime())
-                .franchise(contrat.getFranchise())
+                .franchise(franchise)
                 .garantieAcquise(analyse.garantieAcquise())
                 .horsDelai(analyse.horsDelai())
                 .analyse(analyse.explication())

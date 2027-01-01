@@ -1,10 +1,12 @@
 package fr.novaria.iard.sinistre.service;
 
 import fr.novaria.iard.sinistre.dto.AnalyseCouvertureDto;
+import fr.novaria.iard.sinistre.entity.ConditionsGarantie;
 import fr.novaria.iard.sinistre.entity.ContratProjete;
 import fr.novaria.iard.sinistre.enums.TypeSinistre;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 
@@ -35,10 +37,18 @@ public class AnalyseCouvertureService {
         if (suspenduLe(contrat, survenance)) {
             return "Garanties suspendues pour impayé à la date du sinistre.";
         }
-        if (!Set.of(contrat.getGaranties().split(",")).contains(type.getGarantie())) {
-            return "La formule souscrite n'inclut pas la garantie nécessaire (%s).".formatted(type.getLibelle());
+        if (!Set.of(conditionsLe(contrat, survenance).garanties().split(",")).contains(type.getGarantie())) {
+            return "La formule en vigueur à la date du sinistre n'inclut pas la garantie nécessaire (%s).".formatted(type.getLibelle());
         }
         return null;
+    }
+
+    /** Un avenant ne change rien au passé : le sinistre garde les garanties et la franchise de son jour. */
+    static ConditionsGarantie conditionsLe(ContratProjete contrat, LocalDate jour) {
+        return contrat.getConditionsPassees().stream()
+                .filter(c -> !jour.isAfter(c.jusquAu()))
+                .min(Comparator.comparing(ConditionsGarantie::jusquAu))
+                .orElseGet(() -> new ConditionsGarantie(contrat.getGaranties(), contrat.getFranchise(), null));
     }
 
     /** Le paiement ne rétablit pas les garanties pour le passé. */

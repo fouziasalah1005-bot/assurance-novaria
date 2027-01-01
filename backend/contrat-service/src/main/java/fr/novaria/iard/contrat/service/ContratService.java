@@ -9,15 +9,18 @@ import fr.novaria.iard.commun.kafka.PublicateurEvenements;
 import fr.novaria.iard.commun.kafka.Topics;
 import fr.novaria.iard.commun.securite.Utilisateur;
 import fr.novaria.iard.commun.service.Pagination;
+import fr.novaria.iard.contrat.config.YousignProprietes;
 import fr.novaria.iard.contrat.dto.ContratDto;
 import fr.novaria.iard.contrat.dto.IndicateurContratDto;
 import fr.novaria.iard.contrat.entity.Contrat;
 import fr.novaria.iard.contrat.enums.MotifFin;
 import fr.novaria.iard.contrat.enums.Produit;
 import fr.novaria.iard.contrat.enums.StatutContrat;
+import fr.novaria.iard.contrat.exception.ActionContratImpossibleException;
 import fr.novaria.iard.contrat.mapper.ContratMapper;
 import fr.novaria.iard.contrat.repository.ContratRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +37,7 @@ public class ContratService {
 
     private final ContratRepository contrats;
     private final SignatureService signature;
+    private final YousignProprietes yousign;
     private final CycleVieContratService cycleVie;
     private final ContratMapper mapper;
     private final PublicateurEvenements publicateur;
@@ -69,21 +73,44 @@ public class ContratService {
         String numero = "CTR-%d-%05d".formatted(LocalDate.now(horloge).getYear(), contrats.prochainNumero());
         Contrat contrat = contrats.save(mapper.versEntite(UUID.randomUUID(), numero, demande, assure.id(), assure.nom(),
                 horloge.instant()));
-        signature.envoyerCode(contrat);
+        // Avec Yousign, le code vient du prestataire, quand l'assuré ouvre la page de signature
+        if (!yousign.actif()) {
+            signature.envoyerCode(contrat);
+        }
         return contrat;
     }
 
     @Transactional
     public void renvoyerCode(UUID id, Utilisateur assure) {
-        signature.envoyerCode(charger(id, assure));
+        Contrat contrat = charger(id, assure);
+        exigerSignatureParCode();
+        signature.envoyerCode(contrat);
     }
 
     @Transactional(noRollbackFor = RegleMetierException.class)
     public ContratDto signer(UUID id, String code, Utilisateur assure) {
         Contrat contrat = charger(id, assure);
+        exigerSignatureParCode();
         signature.signer(contrat, code);
         publier("CONTRAT_SOUSCRIT", contrat);
         return versDto(contrat);
+    }
+
+    /** Signature confirmée par Yousign. Un contrat déjà signé reste inchangé. */
+    @Transactional
+    public void activerApresSignature(UUID id, String empreinte, Instant signeLe) {
+        contrats.findById(id).filter(c -> c.getStatut() == StatutContrat.EN_ATTENTE_SIGNATURE).ifPresent(contrat -> {
+            cycleVie.activer(contrat, signeLe, empreinte);
+            contrat.setSigneParYousign(true);
+            publier("CONTRAT_SOUSCRIT", contrat);
+        });
+    }
+
+    /** Sinon, le code de l'application permettrait de contourner Yousign. */
+    private void exigerSignatureParCode() {
+        if (yousign.actif()) {
+            throw new ActionContratImpossibleException("SIGNATURE_YOUSIGN", "Ce contrat se signe avec Yousign.");
+        }
     }
 
     @Transactional
@@ -148,13 +175,13 @@ public class ContratService {
     }
 
     /** Un dossier d'autrui est « introuvable » : on ne révèle pas son existence. */
-    private Contrat charger(UUID id, Utilisateur utilisateur) {
+    Contrat charger(UUID id, Utilisateur utilisateur) {
         return contrats.findById(id)
                 .filter(c -> utilisateur.peutConsulter(c.getAssureId()))
                 .orElseThrow(() -> new RessourceIntrouvableException("Contrat", id));
     }
 
     private ContratDto versDto(Contrat contrat) {
-        return mapper.versDto(contrat, cycleVie.droits(contrat, LocalDate.now(horloge)));
+        return mapper.versDto(contrat, cycleVie.droits(contrat, LocalDate.now(horloge)), yousign.actif());
     }
 }

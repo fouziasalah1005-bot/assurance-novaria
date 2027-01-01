@@ -15,6 +15,19 @@
             <groupId>fr.novaria.iard</groupId>
             <artifactId>commun</artifactId>
         </dependency>
+        <!-- PDF du contrat à signer -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.5</version>
+            <exclusions>
+                <!-- Déjà fourni par Spring (spring-jcl) -->
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
     </dependencies>
 
     <build>

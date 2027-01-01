@@ -44,13 +44,14 @@ public class ContratMapper {
                 .build();
     }
 
-    public ContratDto versDto(Contrat c, DroitsContratDto droits) {
+    public ContratDto versDto(Contrat c, DroitsContratDto droits, boolean signatureYousign) {
         return new ContratDto(c.getId(), c.getNumero(), c.getAssureId(), c.getNomAssure(), c.getProduit(),
                 c.getFormule(), c.getLibelleFormule(), c.getFractionnement(), c.getObjetAssure(),
                 garanties(c), c.getPrimeTtc(), c.getMontantEcheance(), c.getFranchise(),
                 c.getIbanFin(), c.getDateEffet(), c.getDateFin(), c.getSuspenduDepuis(), c.getStatut(),
                 c.getMotifFin(), c.getSigneLe(), c.getEmpreinteSignature(), droits.finRenonciation(),
-                droits.renonciationPossible(), droits.resiliationPossible(), droits.resiliablePartirDu());
+                droits.renonciationPossible(), droits.resiliationPossible(), droits.resiliablePartirDu(),
+                signatureYousign, c.isSigneParYousign(), droits.modificationPossible());
     }
 
     public ContratEvenement versEvenement(Contrat c) {

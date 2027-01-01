@@ -17,6 +17,7 @@ import fr.novaria.iard.commun.exception.RessourceIntrouvableException;
 import fr.novaria.iard.commun.kafka.PublicateurEvenements;
 import fr.novaria.iard.commun.kafka.Topics;
 import fr.novaria.iard.commun.securite.Utilisateur;
+import fr.novaria.iard.contrat.config.YousignProprietes;
 import fr.novaria.iard.contrat.dto.ContratDto;
 import fr.novaria.iard.contrat.entity.Contrat;
 import fr.novaria.iard.contrat.enums.Fractionnement;
@@ -49,6 +50,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ContratServiceTest {
 
     private static final LocalDate AUJOURDHUI = LocalDate.of(2026, 6, 15);
+    private static final YousignProprietes SANS_YOUSIGN = new YousignProprietes(false, null, "", "", "");
     private static final Utilisateur CLAIRE = new Utilisateur("claire", "Claire Martin", "", false);
     private static final Utilisateur KARIM = new Utilisateur("karim", "Karim Haddad", "", false);
     private static final Utilisateur SOPHIE = new Utilisateur("sophie", "Sophie Renard", "", true);
@@ -66,7 +68,7 @@ class ContratServiceTest {
     @BeforeEach
     void preparer() {
         // Given : commun à tous les tests, un contrat actif depuis 3 mois
-        service = new ContratService(contrats, signature, new CycleVieContratService(), new ContratMapper(), publicateur,
+        service = new ContratService(contrats, signature, SANS_YOUSIGN, new CycleVieContratService(), new ContratMapper(), publicateur,
                 Clock.fixed(AUJOURDHUI.atTime(9, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
         contrat = actifDepuis(AUJOURDHUI.minusMonths(3));
         lenient().when(contrats.findById(contrat.getId())).thenReturn(Optional.of(contrat));

@@ -44,6 +44,12 @@ public class EvenementService {
                 notifier(e, Notification.GESTIONNAIRES, "Nouveau contrat " + c.numero(),
                         c.nomAssure() + " a souscrit : " + c.objetAssure() + ".", lien);
             }
+            case "CONTRAT_MODIFIE" -> {
+                String texte = c.objetAssure() + ". Les prochaines échéances seront de "
+                        + String.format(Locale.FRENCH, "%.2f", c.montantEcheance()) + " €.";
+                notifier(e, c.assureId(), "Contrat " + c.numero() + " modifié", texte, lien);
+                notifier(e, Notification.GESTIONNAIRES, "Avenant au contrat " + c.numero(), c.nomAssure() + ". " + texte, lien);
+            }
             case "CONTRAT_SUSPENDU" -> notifier(e, c.assureId(), "Garanties suspendues",
                     "Votre contrat " + c.numero() + " ne vous couvre plus. Réglez l'échéance impayée pour le rétablir.",
                     "/quittances");
