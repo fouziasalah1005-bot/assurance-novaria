@@ -1,4 +1,9 @@
-# Assurance IARD : souscription et gestion de contrats
+# Novaria et Indemnia : assurance IARD
+
+Deux applications séparées, reliées par Kafka uniquement :
+
+- **Novaria** : devis, contrats, quittances et **déclaration** des sinistres, pour les assurés et les gestionnaires de contrats ;
+- **Indemnia** : **gestion** des sinistres déclarés (étude, décision, indemnisation), pour les gestionnaires de sinistres.
 
 Application de démonstration. Les assurés, les contrats et les tarifs sont fictifs. Ce n'est pas le site officiel de Direct Assurance.
 
@@ -10,13 +15,16 @@ Seul Docker est nécessaire (environ 5 Go de mémoire libre).
 docker compose up -d --build
 ```
 
-Ouvrir ensuite http://localhost:4210. Mot de passe de tous les comptes : `demo`.
+Ouvrir ensuite http://localhost:4210 (Novaria) et http://localhost:4220 (Indemnia). Mot de passe de tous les comptes : `demo`.
 
-| Compte | Rôle | À voir |
-|---|---|---|
-| `claire` | Assurée | Simulation, devis, souscription, signature, déclaration de sinistre |
-| `karim` | Assuré | Échéance impayée, sinistre non garanti |
-| `sophie` | Gestionnaire | Pilotage, instruction, Spring Batch |
+| Compte | Application | Rôle | À voir |
+|---|---|---|---|
+| `claire` | Novaria | Assurée | Simulation, devis, souscription, signature, déclaration de sinistre |
+| `karim` | Novaria | Assuré | Échéance impayée, sinistre non garanti |
+| `sophie` | Novaria | Gestionnaire | Pilotage, contrats, Spring Batch |
+| `nadia` | Indemnia | Gestionnaire de sinistres | Dossiers reçus, décision, indemnité |
+
+Les comptes des deux applications sont séparés (deux realms Keycloak) : Claire et Nadia peuvent être connectées en même temps dans le même navigateur.
 
 L'onglet **Use Case** déplie dans le menu les use cases métier de l'espace connecté, assuré ou gestionnaire : le besoin, puis un ou deux exemples avec la règle d'assurance de chaque étape.
 
@@ -25,6 +33,7 @@ Repartir de zéro (efface les données de démonstration) : `docker compose down
 ## Architecture
 
 ```
+Novaria
 Navigateur > Kong (API Gateway, :4210) > frontend (Angular, servi par Nginx)
                                        > souscription-service   > base souscription
                                        > contrat-service        > base contrat
@@ -32,8 +41,15 @@ Navigateur > Kong (API Gateway, :4210) > frontend (Angular, servi par Nginx)
                                        > quittance-service      > base quittance
                                        > communication-service  > base communication
                                        > Keycloak (/auth)
+
+Indemnia
+Navigateur > Kong (API Gateway, :4220) > frontend-indemnia (Angular, servi par Nginx)
+                                       > indemnia-service       > base indemnia
+
 souscription-service crée le contrat par un appel REST à contrat-service.
 Les autres échanges passent par Kafka : iard.contrats, iard.sinistres, iard.quittances, iard.notifications
+Novaria > iard.sinistres (SINISTRE_DECLARE) > Indemnia
+Novaria < indemnia.decisions (DOSSIER_ACCEPTE, DOSSIER_REFUSE...) < Indemnia
 ```
 
 ### Kafka
@@ -53,18 +69,31 @@ En développement, le producteur enregistre lui-même son schéma. En production
 
 | Service | Responsabilité | API |
 |---|---|---|
-| `souscription-service` | Formules, tarification, devis, contrôle de la souscription | `/api/souscriptions`, `/api/devis` |
-| `contrat-service` | Création du contrat, signature, avenants, renonciation, suspension, résiliation | `/api/contrats` |
-| `sinistre-service` | Déclaration, instruction, indemnisation | `/api/sinistres` |
-| `quittance-service` | Quittancement (Spring Batch), paiements, impayés | `/api/quittances` |
-| `communication-service` | Notifications, chatbot, journal des évènements | `/api/communication` |
+| `souscription-service` | Formules, tarification, devis, contrôle de la souscription | `/api/v1/souscriptions`, `/api/v1/devis` |
+| `contrat-service` | Création du contrat, signature, avenants, renonciation, suspension, résiliation | `/api/v1/contrats` |
+| `sinistre-service` | Déclaration, analyse de la garantie, suivi | `/api/v1/sinistres` |
+| `quittance-service` | Quittancement (Spring Batch), paiements, impayés | `/api/v1/quittances` |
+| `communication-service` | Notifications, chatbot, journal des évènements | `/api/v1/notifications`, `/api/v1/evenements`, `/api/v1/questions` |
+| `indemnia-service` (Indemnia) | Étude du dossier, décision, indemnisation | `/api/v1/dossiers` |
 
-Du devis au contrat : quand l'assuré valide son devis, souscription-service appelle `POST /interne/contrats` sur contrat-service, qui crée le contrat à signer. Kong n'expose pas cette adresse. En cas de panne, l'assuré reçoit une erreur 503 et son devis reste valable.
+Toutes les adresses suivent le même modèle : `/api/v1/<ressource au pluriel>`.
 
-Avenant : souscription-service recalcule le prix, puis appelle `POST /interne/contrats/{id}/avenants`. contrat-service garde l'avant et l'après dans la table `avenant` et publie `CONTRAT_MODIFIE`, lu par sinistre-, quittance- et communication-service. Un appel renvoyé porte le même identifiant : l'avenant n'est créé qu'une fois.
+### Un sinistre, deux applications
+
+1. L'assuré déclare dans Novaria : `POST /api/v1/sinistres`. sinistre-service analyse la garantie et publie `SINISTRE_DECLARE` avec tout le dossier.
+2. Indemnia lit l'évènement et ouvre un dossier dans sa propre base. Elle n'appelle jamais Novaria.
+3. Le gestionnaire de sinistres décide : `POST /api/v1/dossiers/{id}/decisions`. Indemnia publie `DOSSIER_<STATUT>` sur `indemnia.decisions`.
+4. sinistre-service met à jour le suivi de l'assuré et publie `SINISTRE_<STATUT>`, que communication-service transforme en notification.
+
+Une application arrêtée ne bloque pas l'autre : les évènements l'attendent dans Kafka. Un évènement reçu deux fois est ignoré.
+Les deux applications partagent seulement la bibliothèque technique `backend/commun` : sécurité, outbox et schémas Avro des évènements échangés.
+
+Du devis au contrat : quand l'assuré valide son devis, souscription-service appelle `POST /api/v1/contrats` sur contrat-service, qui crée le contrat à signer. Seul un service peut l'appeler : un navigateur reçoit 403. En cas de panne, l'assuré reçoit une erreur 503 et son devis reste valable.
+
+Avenant : souscription-service recalcule le prix, puis appelle `POST /api/v1/contrats/{id}/avenants`. contrat-service garde l'avant et l'après dans la table `avenant` et publie `CONTRAT_MODIFIE`, lu par sinistre-, quittance- et communication-service. Un appel renvoyé porte le même identifiant : l'avenant n'est créé qu'une fois.
 
 - `backend/commun` : sécurité, gestion des exceptions, outbox transactionnel, configuration Kafka, schémas Avro.
-- `infra/` : routes Kong, bases, realm et thème Keycloak, Logstash, Kibana.
+- `infra/` : routes Kong, bases, realms et thèmes Keycloak, Logstash, Kibana.
 - `k8s/` : manifestes Kubernetes. `.github/workflows/ci.yml` contrôle chaque pull request, `cd.yml` prépare la livraison en intégration après le merge sur `main` (inactive par défaut).
 
 ### Signature avec Yousign (simulé)
@@ -73,23 +102,23 @@ Avenant : souscription-service recalcule le prix, puis appelle `POST /interne/co
 
 1. L'assuré clique sur « Signer avec Yousign ». contrat-service crée le PDF, puis fait quatre appels REST : créer la demande, joindre le PDF, ajouter le signataire, activer.
 2. L'assuré signe sur la page du prestataire (http://localhost:8093), puis revient dans l'application.
-3. Yousign appelle `POST /api/contrats/webhooks/yousign`, sans jeton. contrat-service vérifie la signature HMAC-SHA256 du corps, active le contrat et publie `CONTRAT_SOUSCRIT`.
+3. Yousign appelle `POST /api/v1/contrats/webhooks/yousign`, sans jeton. contrat-service vérifie la signature HMAC-SHA256 du corps, active le contrat et publie `CONTRAT_SOUSCRIT`.
 
 Un webhook falsifié reçoit 401, un webhook reçu deux fois est ignoré. En cas d'échec, le simulateur le renvoie jusqu'à 8 fois, avec des délais raccourcis.
 Réglages : `YOUSIGN_ACTIF`, `YOUSIGN_URL`, `YOUSIGN_CLE_API`, `YOUSIGN_SECRET_WEBHOOK`, `YOUSIGN_URL_RETOUR`. Avec `YOUSIGN_ACTIF=false` (valeur par défaut, dont Kubernetes), le contrat se signe avec le code à 6 chiffres.
 
-### Sécurité d'un appel /api
+### Sécurité d'un appel /api/v1
 
 | Étape | Où | Contrôle |
 |---|---|---|
 | 1. CORS | Kong | Origines autorisées |
 | 2. Jeton | Kong, plugin `keycloak-jwt` | Signature RS256 avec les clés de Keycloak, émetteur, client, expiration ; sinon 401 |
 | 3. Rate limiting | Kong | 20 appels par seconde et 300 par minute, par utilisateur et par service ; sinon 429 |
-| 4. Routage | Kong | Le chemin désigne le service (`/api/sinistres` > sinistre-service) |
+| 4. Routage | Kong | Le chemin désigne le service (`/api/v1/sinistres` > sinistre-service) |
 | 5. Identité | Spring, `PasserelleAuthenticationFilter` | `X-User-Id` et `X-User-Role` deviennent un objet `Authentication` |
 | 6. Droits | Spring, `SecuriteConfiguration`, `@PreAuthorize` et services | Rôle, propriétaire du dossier |
 
-Sans compte, un visiteur peut seulement simuler un prix (`/api/souscriptions/formules` et `/tarification`), avec une limite par adresse. L'inscription, par adresse e-mail, se fait
+Sans compte, un visiteur peut seulement simuler un prix (`/api/v1/souscriptions/formules` et `/tarifications`), avec une limite par adresse. L'inscription, par adresse e-mail, se fait
 sur la page de Keycloak et donne le rôle `assure`. Le devis simulé attend dans l'onglet, puis s'enregistre au retour. L'adresse e-mail n'est pas vérifiée : aucun serveur d'envoi.
 Un realm déjà importé n'est pas mis à jour par `realm-iard.json` : y activer l'inscription, ou repartir d'une base Keycloak vide.
 
@@ -131,9 +160,10 @@ Simplifications : un avenant est validé en ligne, sans signature Yousign ni ré
 cd backend && ./mvnw verify          # tests unitaires et d'intégration (Docker requis)
 cd frontend && npm ci && npm test    # tests Angular
 cd frontend && npm start             # http://localhost:4200, relié à l'application lancée par Docker
+cd frontend-indemnia && npm start -- --port 4201
 ```
 
-Documentation Swagger : http://localhost:4210/api/contrats/docs/ui (remplacer `contrats` par `souscriptions`, `sinistres`, `quittances` ou `communication`).
+Documentation Swagger : http://localhost:4210/api/v1/contrats/docs/ui (remplacer `contrats` par `souscriptions`, `sinistres`, `quittances`, `notifications` ou `dossiers`).
 
 ### Outils d'administration (ce poste uniquement)
 
@@ -142,11 +172,11 @@ Documentation Swagger : http://localhost:4210/api/contrats/docs/ui (remplacer `c
 | Kafka UI : brokers, topics (dont la rétention), messages, schémas | http://localhost:8091 | sans connexion |
 | Schema Registry (API) | http://localhost:8092/subjects | sans connexion |
 | Kong Manager | http://localhost:8102 (API : http://localhost:8101) | sans connexion |
-| Keycloak, realm `iard` | http://localhost:8190/auth/admin/master/console/#/iard | `admin` / `admin` |
+| Keycloak, realm `iard` (Novaria) | http://localhost:8190/auth/admin/master/console/#/iard | `admin` / `admin` |
+| Keycloak, realm `indemnia` | http://localhost:8190/auth/admin/master/console/#/indemnia | `admin` / `admin` |
 
 Suivre un sinistre dans Kafka UI : topic `iard.sinistres`, onglet Messages, clé = identifiant du sinistre.
-sinistre-service publie `SINISTRE_DECLARE`, communication-service le consomme et notifie l'assuré et les gestionnaires.
-Chaque décision du gestionnaire passe par l'API REST, puis sinistre-service publie un nouvel évènement (`SINISTRE_EN_INSTRUCTION`, `SINISTRE_ACCEPTE`...).
+La réponse d'Indemnia se lit dans le topic `indemnia.decisions`, avec la même clé.
 
 Routes et limites de Kong : `infra/kong/kong.yml`, puis `docker compose restart kong`.
 
@@ -214,12 +244,12 @@ kubectl kustomize k8s/overlays/local --load-restrictor LoadRestrictionsNone | ku
 
 | CronJob | Horaire (Europe/Paris) | Appel |
 |---|---|---|
-| `generation-quittances` | le 20 du mois à 2 h | `POST /interne/traitements/generation` |
-| `relances-impayes` | chaque nuit à 3 h | `POST /interne/traitements/relances` |
+| `generation-quittances` | le 20 du mois à 2 h | `POST /api/v1/traitements/generations` |
+| `relances-impayes` | chaque nuit à 3 h | `POST /api/v1/traitements/relances` |
 
 - N'importe quel pod peut recevoir l'appel : le verrou (`verrou_traitement`) et l'état du batch sont en base. Un appel répété ne relance rien.
 - Le batch échoue ou son pod s'arrête : il reprend au dernier lot validé, éventuellement sur un autre pod.
-- `/interne` n'est pas routé par Kong et exige `PASSERELLE_SECRET`.
+- `/api/v1/traitements` n'est pas routé par Kong et exige `PASSERELLE_SECRET`.
 - Aucun horaire de batch dans le code Java : ils sont seulement dans les CronJobs. Avec Docker Compose, rien ne se lance tout seul : la génération se lance depuis l'écran « Traitements », les relances par l'API.
 
 ```bash
@@ -227,6 +257,6 @@ kubectl -n iard create job essai --from=cronjob/generation-quittances   # lancer
 kubectl -n iard logs -f job/essai
 ```
 
-L'overlay local suppose un contrôleur Ingress et les images `iard/*` présentes sur le cluster ; l'adresse est http://iard.localhost.
+L'overlay local suppose un contrôleur Ingress et les images `iard/*` présentes sur le cluster ; les adresses sont http://iard.localhost et http://indemnia.iard.localhost.
 
 **GitHub Actions** : secrets `SONAR_TOKEN` et `SONAR_HOST_URL` pour l'analyse ; variable `DEPLOIEMENT_ACTIF=true` et secret `KUBE_CONFIG` pour le déploiement. Le namespace `iard` et le secret `iard-secrets` doivent exister sur le cluster.

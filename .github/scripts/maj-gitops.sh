@@ -26,7 +26,7 @@ sed -i -E "s/newTag: [^ }]+/newTag: $TAG/" "$FICHIER"
 # L'adresse de développement devient l'adresse publique (Ingress, CORS de Kong, jetons et redirections Keycloak)
 if [ -n "${HOTE:-}" ]; then
   grep -rl "iard\.localhost" k8s/base k8s/dependances k8s/overlays/integration infra/kong infra/keycloak \
-    | xargs sed -i -e "s#http://iard\.localhost#https://$HOTE#g" -e "s#iard\.localhost#$HOTE#g"
+    | xargs sed -i -e "s#http://iard\.localhost#https://$HOTE#g" -e "s#http://indemnia\.iard\.localhost#https://indemnia.$HOTE#g" -e "s#iard\.localhost#$HOTE#g"
 fi
 
 git add -A k8s infra

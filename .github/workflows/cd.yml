@@ -47,9 +47,11 @@ jobs:
           - { image: souscription-service, contexte: backend, dockerfile: backend/souscription-service/Dockerfile }
           - { image: contrat-service, contexte: backend, dockerfile: backend/contrat-service/Dockerfile }
           - { image: sinistre-service, contexte: backend, dockerfile: backend/sinistre-service/Dockerfile }
+          - { image: indemnia-service, contexte: backend, dockerfile: backend/indemnia-service/Dockerfile }
           - { image: quittance-service, contexte: backend, dockerfile: backend/quittance-service/Dockerfile }
           - { image: communication-service, contexte: backend, dockerfile: backend/communication-service/Dockerfile }
           - { image: frontend, contexte: frontend, dockerfile: frontend/Dockerfile }
+          - { image: frontend-indemnia, contexte: frontend-indemnia, dockerfile: frontend-indemnia/Dockerfile }
     steps:
       - uses: actions/checkout@v4
 
@@ -73,7 +75,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-  # Ne démarre que si les 6 images sont dans le registre
+  # Ne démarre que si les 8 images sont dans le registre
   gitops:
     name: Mise à jour du SHA (GitOps)
     needs: images
