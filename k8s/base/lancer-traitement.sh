@@ -4,10 +4,10 @@
 # Le Service Kubernetes choisit un pod pour chaque appel : aucun appel ne dépend du pod qui exécute le batch.
 # Code de sortie 0 : traitement terminé. 1 : échec, Kubernetes relance le script et le batch reprend au dernier lot validé.
 #
-# Usage : lancer-traitement.sh generation|relances
+# Usage : lancer-traitement.sh generations|relances
 set -eu
 
-URL="${QUITTANCE_SERVICE_URL:-http://quittance-service:8083}/interne/traitements"
+URL="${QUITTANCE_SERVICE_URL:-http://quittance-service:8083}/api/v1/traitements"
 PAUSE="${PAUSE_SECONDES:-10}"
 
 appeler() {

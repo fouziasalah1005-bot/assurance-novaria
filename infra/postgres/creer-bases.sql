@@ -2,6 +2,7 @@
 create database souscription;
 create database contrat;
 create database sinistre;
+create database indemnia;
 create database quittance;
 create database communication;
 create database keycloak;

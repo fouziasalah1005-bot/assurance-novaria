@@ -1,5 +1,5 @@
 # Configuration déclarative de Kong (sans base de données).
-# Kong est la seule entrée de l'application : http://localhost:4210
+# Kong est la seule entrée des deux applications : Novaria http://localhost:4210, Indemnia http://localhost:4220
 # Après une modification : docker compose restart kong
 #
 # Pour chaque appel /api, dans l'ordre :
@@ -16,7 +16,7 @@ services:
     plugins: &protection-api
       - name: cors
         config:
-          origins: ["http://localhost:4210", "http://localhost:4200", "http://iard.localhost"]
+          origins: ["http://localhost:4210", "http://localhost:4200", "http://iard.localhost", "http://localhost:4220", "http://localhost:4201", "http://indemnia.iard.localhost"]
           methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
           headers: [Authorization, Content-Type, X-Correlation-Id]
           exposed_headers: [X-Correlation-Id, RateLimit-Remaining, Retry-After]
@@ -29,7 +29,7 @@ services:
         config: { allowed_payload_size: 1 }
     routes:
       - name: souscriptions
-        paths: ["~/api/(souscriptions|devis)(/|$)"]
+        paths: ["~/api/v1/(souscriptions|devis)(/|$)"]
         strip_path: false
         preserve_host: true
         plugins: &jeton-keycloak
@@ -42,13 +42,13 @@ services:
               secret_passerelle: "{vault://env/passerelle-secret}"
       # Simulation publique de la page d'accueil : prix calculé sans compte, limité par adresse
       - name: simulation
-        paths: ["~/api/souscriptions/(formules|tarification)$"]
+        paths: ["~/api/v1/souscriptions/(formules|tarifications)$"]
         regex_priority: 10
         strip_path: false
         preserve_host: true
       # Documentation publique : même service, sans jeton
       - name: souscriptions-docs
-        paths: ["~/api/souscriptions/docs(/|$)"]
+        paths: ["~/api/v1/souscriptions/docs(/|$)"]
         regex_priority: 10
         strip_path: false
         preserve_host: true
@@ -59,19 +59,19 @@ services:
     plugins: *protection-api
     routes:
       - name: contrats
-        paths: ["~/api/contrats(/|$)"]
+        paths: ["~/api/v1/contrats(/|$)"]
         strip_path: false
         preserve_host: true
         plugins: *jeton-keycloak
       # Yousign n'a pas de compte : contrat-service vérifie la signature HMAC du message
       - name: webhook-yousign
-        paths: ["~/api/contrats/webhooks/yousign$"]
+        paths: ["~/api/v1/contrats/webhooks/yousign$"]
         methods: [POST]
         regex_priority: 10
         strip_path: false
         preserve_host: true
       - name: contrats-docs
-        paths: ["~/api/contrats/docs(/|$)"]
+        paths: ["~/api/v1/contrats/docs(/|$)"]
         regex_priority: 10
         strip_path: false
         preserve_host: true
@@ -82,12 +82,12 @@ services:
     plugins: *protection-api
     routes:
       - name: sinistres
-        paths: ["~/api/sinistres(/|$)"]
+        paths: ["~/api/v1/sinistres(/|$)"]
         strip_path: false
         preserve_host: true
         plugins: *jeton-keycloak
       - name: sinistres-docs
-        paths: ["~/api/sinistres/docs(/|$)"]
+        paths: ["~/api/v1/sinistres/docs(/|$)"]
         regex_priority: 10
         strip_path: false
         preserve_host: true
@@ -98,12 +98,39 @@ services:
     plugins: *protection-api
     routes:
       - name: quittances
-        paths: ["~/api/quittances(/|$)"]
+        paths: ["~/api/v1/quittances(/|$)"]
         strip_path: false
         preserve_host: true
         plugins: *jeton-keycloak
       - name: quittances-docs
-        paths: ["~/api/quittances/docs(/|$)"]
+        paths: ["~/api/v1/quittances/docs(/|$)"]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+
+  # Indemnia, application de gestion des sinistres : ses propres comptes (realm indemnia) et son propre rôle
+  - name: indemnia-service
+    url: http://indemnia-service:8086
+    tags: [api]
+    plugins: *protection-api
+    routes:
+      - name: dossiers
+        # Même hosts que le front Indemnia : Kong classe une route avec hosts avant une route sans
+        hosts: ["localhost:4220", "indemnia.iard.localhost"]
+        paths: ["~/api/v1/dossiers(/|$)"]
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: keycloak-jwt
+            config:
+              emetteur: "{vault://env/oidc-emetteur-indemnia}"
+              cles_url: http://keycloak:8080/auth/realms/indemnia/protocol/openid-connect/certs
+              clients: [indemnia-web]
+              roles: [gestionnaire_sinistre]
+              secret_passerelle: "{vault://env/passerelle-secret}"
+      - name: dossiers-docs
+        hosts: ["localhost:4220", "indemnia.iard.localhost"]
+        paths: ["~/api/v1/dossiers/docs(/|$)"]
         regex_priority: 10
         strip_path: false
         preserve_host: true
@@ -114,12 +141,12 @@ services:
     plugins: *protection-api
     routes:
       - name: communication
-        paths: ["~/api/communication(/|$)"]
+        paths: ["~/api/v1/(notifications|evenements|questions)(/|$)"]
         strip_path: false
         preserve_host: true
         plugins: *jeton-keycloak
       - name: communication-docs
-        paths: ["~/api/communication/docs(/|$)"]
+        paths: ["~/api/v1/notifications/docs(/|$)"]
         regex_priority: 10
         strip_path: false
         preserve_host: true
@@ -148,6 +175,14 @@ services:
       - name: authentification
         paths: ["~/auth/(realms|resources)/"]
         strip_path: false
+        preserve_host: true
+
+  - name: indemnia-angular
+    url: http://frontend-indemnia:8080
+    routes:
+      - name: indemnia
+        hosts: ["localhost:4220", "indemnia.iard.localhost"]
+        paths: ["/"]
         preserve_host: true
 
   - name: application-angular

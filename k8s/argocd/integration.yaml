@@ -8,7 +8,7 @@ metadata:
   name: iard
   namespace: argocd
 spec:
-  description: Assurance IARD
+  description: Novaria et Indemnia
   # Rien d'autre que ce dépôt, et rien en dehors du namespace iard
   sourceRepos: [https://github.com/fouziasalah1005-bot/assurance-novaria.git]
   destinations:

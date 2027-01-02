@@ -1,0 +1,11 @@
+/* Reprend les couleurs d'Indemnia (voir frontend-indemnia/src/styles.css) */
+:root {
+  --pf-v5-global--primary-color--100: #1f4e79;
+  --pf-v5-global--primary-color--200: #14324f;
+  --pf-v5-global--link--Color: #1f4e79;
+  --pf-v5-global--link--Color--hover: #14324f;
+}
+.login-pf body, body#keycloak-bg { background: #14324f none; }
+.pf-v5-c-form-control:focus-within::after { border-color: #1f4e79 !important; }
+.pf-v5-c-button.pf-m-primary { background: #1f4e79; }
+.pf-v5-c-button.pf-m-primary:hover { background: #14324f; }

@@ -1,15 +1,17 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Les 5 micro-services, le front et la passerelle Kong. PostgreSQL, Kafka, Schema Registry et Keycloak sont supposés fournis (managés en production) ;
+# Novaria (5 micro-services et son front), Indemnia (1 service et son front) et la passerelle Kong. PostgreSQL, Kafka, Schema Registry et Keycloak sont supposés fournis (managés en production) ;
 # l'overlay « local » les déploie pour un cluster de développement.
 resources:
   - souscription-service.yaml
   - contrat-service.yaml
   - sinistre-service.yaml
+  - indemnia-service.yaml
   - quittance-service.yaml
   - quittance-cronjobs.yaml
   - communication-service.yaml
   - frontend.yaml
+  - frontend-indemnia.yaml
   - kong.yaml
 # Les fichiers de Kong viennent de infra/ : --load-restrictor LoadRestrictionsNone est nécessaire
 configMapGenerator:
@@ -30,6 +32,8 @@ configMapGenerator:
       - SCHEMA_REGISTRY_URL=http://schema-registry:8081
       - CONTRAT_SERVICE_URL=http://contrat-service:8081
       - OIDC_EMETTEUR=http://iard.localhost/auth/realms/iard
+      - OIDC_EMETTEUR_INDEMNIA=http://iard.localhost/auth/realms/indemnia
+      - OIDC_URL=http://iard.localhost/auth
       - DEMO_DONNEES=false
 labels:
   - pairs: { app.kubernetes.io/part-of: iard }

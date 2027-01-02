@@ -15,9 +15,11 @@ images:
   - { name: iard/souscription-service, newName: fouziasalah/iard-souscription-service, newTag: a-remplacer }
   - { name: iard/contrat-service, newName: fouziasalah/iard-contrat-service, newTag: a-remplacer }
   - { name: iard/sinistre-service, newName: fouziasalah/iard-sinistre-service, newTag: a-remplacer }
+  - { name: iard/indemnia-service, newName: fouziasalah/iard-indemnia-service, newTag: a-remplacer }
   - { name: iard/quittance-service, newName: fouziasalah/iard-quittance-service, newTag: a-remplacer }
   - { name: iard/communication-service, newName: fouziasalah/iard-communication-service, newTag: a-remplacer }
   - { name: iard/frontend, newName: fouziasalah/iard-frontend, newTag: a-remplacer }
+  - { name: iard/frontend-indemnia, newName: fouziasalah/iard-frontend-indemnia, newTag: a-remplacer }
 configMapGenerator:
   - name: iard-config
     behavior: merge
@@ -34,7 +36,7 @@ patches:
       - op: replace
         path: /spec/maxReplicas
         value: 2
-  - target: { kind: Deployment, name: "(souscription|contrat|sinistre|quittance|communication)-service|frontend|kong" }
+  - target: { kind: Deployment, name: "(souscription|contrat|sinistre|indemnia|quittance|communication)-service|frontend|frontend-indemnia|kong" }
     patch: |-
       - op: replace
         path: /spec/replicas

@@ -21,7 +21,7 @@ patches:
       - op: replace
         path: /spec/minReplicas
         value: 1
-  - target: { kind: Deployment, name: "(souscription|contrat|sinistre|quittance|communication)-service|frontend|kong" }
+  - target: { kind: Deployment, name: "(souscription|contrat|sinistre|indemnia|quittance|communication)-service|frontend|frontend-indemnia|kong" }
     patch: |-
       - op: replace
         path: /spec/replicas
