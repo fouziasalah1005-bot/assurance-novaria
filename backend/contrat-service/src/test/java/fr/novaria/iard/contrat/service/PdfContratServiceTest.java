@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class PdfContratServiceTest {
 
     @Test
-    @DisplayName("Le PDF contient les conditions du contrat, accents compris, et accepte tout alphabet")
+    @DisplayName("Le PDF contient les conditions du contrat et le bloc de l'assureur, accents compris, et accepte tout alphabet")
     void generer() throws IOException {
         // Given : un nom que les polices standard d'un PDF ne savent pas écrire
         Contrat contrat = Contrat.builder().numero("CTR-2026-01001").nomAssure("Zoë Łukasz").objetAssure("Appartement de 45 m²")
@@ -29,7 +29,9 @@ class PdfContratServiceTest {
         // Then
         try (var document = Loader.loadPDF(pdf)) {
             assertThat(new PDFTextStripper().getText(document)).contains("CTR-2026-01001", "Zoë", "Appartement de 45 m²",
-                    "Intégral", "245.64 €", "02/03/2026", "degat des eaux", "IBAN terminant par 0189");
+                    "Intégral", "245.64 €", "02/03/2026", "degat des eaux", "IBAN terminant par 0189",
+                    "Signature de l'assuré :", "Pour l'assureur :", "Hélène Marchand, directrice générale",
+                    "Signé électroniquement");
         }
     }
 }
