@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Souscription", description = "Transformation d'un devis en contrat")
 @RestController
-@RequestMapping("/api/souscriptions")
+@RequestMapping("/api/v1/souscriptions")
 @RequiredArgsConstructor
 public class SouscriptionController {
 

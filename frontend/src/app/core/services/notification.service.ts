@@ -20,7 +20,7 @@ export class NotificationService {
   async rafraichir(): Promise<void> {
     if (!this.auth.connecte()) return;
     try {
-      this.liste.set(await this.api.lire<Notification[]>('communication/notifications'));
+      this.liste.set(await this.api.lire<Notification[]>('notifications'));
     } catch {
       // Service secondaire : son indisponibilité ne doit pas gêner la navigation
     }
@@ -28,7 +28,7 @@ export class NotificationService {
 
   async toutLire(): Promise<void> {
     if (this.nonLues() === 0) return;
-    await this.api.envoyer('communication/notifications/lecture');
+    await this.api.envoyer('notifications/lectures');
     this.liste.update((l) => l.map((n) => ({ ...n, lue: true })));
   }
 }

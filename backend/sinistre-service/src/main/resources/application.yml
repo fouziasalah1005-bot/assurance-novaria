@@ -10,4 +10,4 @@ iard:
   api:
     chemin: sinistres
     titre: API Sinistres
-    description: Déclaration, analyse de couverture et instruction des sinistres.
+    description: Déclaration, analyse de couverture et suivi des sinistres.

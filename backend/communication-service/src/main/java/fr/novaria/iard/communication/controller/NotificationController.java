@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Notifications", description = "Messages issus des évènements Kafka")
 @RestController
-@RequestMapping("/api/communication/notifications")
+@RequestMapping("/api/v1/notifications")
 @RequiredArgsConstructor
 public class NotificationController {
 
@@ -30,7 +30,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "Marquer toutes mes notifications comme lues")
-    @PostMapping("/lecture")
+    @PostMapping("/lectures")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void marquerLues(@AuthenticationPrincipal Utilisateur utilisateur) {
         service.marquerLues(utilisateur);

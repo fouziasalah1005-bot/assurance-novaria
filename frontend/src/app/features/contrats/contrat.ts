@@ -30,7 +30,7 @@ import { Avenants } from './avenants';
         } @else if (c.statut === 'EN_ATTENTE_SIGNATURE' && !auth.gestionnaire()) {
           <section class="panneau pile"><h2>Signature en attente</h2>
             @if (codeRecu(); as n) { <p class="alerte attention"><strong>{{ n.titre }}</strong> (SMS simulé)</p> }
-            <form class="rangee" (ngSubmit)="agir('signature', { code })">
+            <form class="rangee" (ngSubmit)="agir('signatures', { code })">
               <label class="champ">Code reçu<input name="code" [(ngModel)]="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" /></label>
               <button class="bouton principal bas" [disabled]="occupe() || code.length !== 6">Signer</button>
               <button type="button" class="bouton bas" [disabled]="occupe()" (click)="nouveauCode()">Recevoir un nouveau code</button>
@@ -58,13 +58,13 @@ import { Avenants } from './avenants';
             } @else if (c.dateFin) { <p class="doux">La fin du contrat est déjà enregistrée.</p> }
             @else if (auth.gestionnaire()) {
               <p>La résiliation par l'assureur prend effet immédiatement.</p>
-              <div><button class="bouton danger" (click)="confirmation.set({ url: 'resiliation', libelle: 'Résilier le contrat', question: 'Résilier ' + c.numero + ' dès aujourd\\'hui ? ' + c.nomAssure + ' ne sera plus couvert.' })">Résilier le contrat</button></div>
+              <div><button class="bouton danger" (click)="confirmation.set({ url: 'resiliations', libelle: 'Résilier le contrat', question: 'Résilier ' + c.numero + ' dès aujourd\\'hui ? ' + c.nomAssure + ' ne sera plus couvert.' })">Résilier le contrat</button></div>
             } @else if (c.renonciationPossible) {
               <p>Vous pouvez renoncer sans motif jusqu'au {{ c.finRenonciation | jour }}.</p>
-              <div><button class="bouton danger" (click)="confirmation.set({ url: 'renonciation', libelle: 'Renoncer au contrat', question: 'Renoncer à ce contrat ? Vous ne serez plus couvert dès aujourd\\'hui et vos cotisations seront annulées.' })">Renoncer au contrat</button></div>
+              <div><button class="bouton danger" (click)="confirmation.set({ url: 'renonciations', libelle: 'Renoncer au contrat', question: 'Renoncer à ce contrat ? Vous ne serez plus couvert dès aujourd\\'hui et vos cotisations seront annulées.' })">Renoncer au contrat</button></div>
             } @else if (c.resiliationPossible) {
               <p>Votre contrat a plus d'un an : vous pouvez le résilier à tout moment, avec un mois de préavis.</p>
-              <div><button class="bouton danger" (click)="confirmation.set({ url: 'resiliation', libelle: 'Résilier le contrat', question: 'Résilier ce contrat ? Il vous couvrira encore pendant un mois.' })">Résilier le contrat</button></div>
+              <div><button class="bouton danger" (click)="confirmation.set({ url: 'resiliations', libelle: 'Résilier le contrat', question: 'Résilier ce contrat ? Il vous couvrira encore pendant un mois.' })">Résilier le contrat</button></div>
             } @else { <p class="doux">Vous pourrez résilier à tout moment à partir du {{ c.resiliablePartirDu | jour }}.</p> }
           </section>
         }
@@ -119,13 +119,13 @@ export class FicheContrat {
 
   signerAvecYousign(): Promise<void> {
     return this.executer(async () => {
-      location.assign((await this.api.envoyer<{ lien: string }>(`contrats/${this.id()}/demande-signature`)).lien);
+      location.assign((await this.api.envoyer<{ lien: string }>(`contrats/${this.id()}/demandes-signature`)).lien);
     });
   }
 
   telecharger(contrat: Contrat): Promise<void> {
     return this.executer(async () => {
-      const url = URL.createObjectURL(await this.api.telecharger(`contrats/${contrat.id}/document-signe`));
+      const url = URL.createObjectURL(await this.api.telecharger(`contrats/${contrat.id}/documents-signes`));
       Object.assign(document.createElement('a'), { href: url, download: `${contrat.numero}.pdf` }).click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     });
@@ -140,7 +140,7 @@ export class FicheContrat {
 
   nouveauCode(): Promise<void> {
     return this.executer(async () => {
-      await this.api.envoyer(`contrats/${this.id()}/code-signature`);
+      await this.api.envoyer(`contrats/${this.id()}/codes-signature`);
       setTimeout(() => void this.notifications.rafraichir(), 1200);
     });
   }

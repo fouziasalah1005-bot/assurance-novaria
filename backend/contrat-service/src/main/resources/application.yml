@@ -13,7 +13,7 @@ iard:
   base: contrat
   securite:
     # Appelé par Yousign, sans compte : l'origine est prouvée par la signature HMAC du message
-    chemins-publics: /api/contrats/webhooks/yousign
+    chemins-publics: /api/v1/contrats/webhooks/yousign
   yousign:
     # false : signature par code à 6 chiffres, sans prestataire
     actif: ${YOUSIGN_ACTIF:false}

@@ -36,9 +36,9 @@ class ContratClientTest {
     void identite() {
         // Given : contrat-service attend ces en-têtes
         UUID id = UUID.randomUUID();
-        serveur.expect(requestTo("http://contrat/interne/contrats"))
+        serveur.expect(requestTo("http://contrat/api/v1/contrats"))
                 .andExpect(header("X-Gateway-Secret", "secret")).andExpect(header("X-User-Id", "claire"))
-                .andExpect(header("X-User-Role", "assure")).andExpect(header("X-User-Name", "H%C3%A9l%C3%A8ne+Martin"))
+                .andExpect(header("X-User-Role", "assure,service")).andExpect(header("X-User-Name", "H%C3%A9l%C3%A8ne+Martin"))
                 .andRespond(withSuccess("{\"id\":\"" + id + "\",\"numero\":\"CTR-1\"}", MediaType.APPLICATION_JSON));
 
         // When / Then
@@ -49,7 +49,7 @@ class ContratClientTest {
     @DisplayName("Une erreur de contrat-service devient « service indisponible »")
     void panne() {
         // Given
-        serveur.expect(requestTo("http://contrat/interne/contrats")).andRespond(withServerError());
+        serveur.expect(requestTo("http://contrat/api/v1/contrats")).andRespond(withServerError());
 
         // When / Then
         assertThatThrownBy(() -> client.creer(DEMANDE, CLAIRE)).isInstanceOf(ServiceIndisponibleException.class);
@@ -60,7 +60,7 @@ class ContratClientTest {
     void avenantRefuse() {
         // Given
         UUID id = UUID.randomUUID();
-        serveur.expect(requestTo("http://contrat/interne/contrats/" + id + "/avenants"))
+        serveur.expect(requestTo("http://contrat/api/v1/contrats/" + id + "/avenants"))
                 .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                         .body("{\"status\":422,\"detail\":\"Contrat suspendu\"}"));
         DemandeAvenantDto demande = new DemandeAvenantDto(UUID.randomUUID(), "TIERS", "Au tiers", null, null, null, null, null);

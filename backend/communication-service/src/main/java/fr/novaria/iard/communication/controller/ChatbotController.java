@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Chatbot", description = "Réponses automatiques aux assurés")
 @RestController
-@RequestMapping("/api/communication/chatbot")
+@RequestMapping("/api/v1/questions")
 @RequiredArgsConstructor
 public class ChatbotController {
 

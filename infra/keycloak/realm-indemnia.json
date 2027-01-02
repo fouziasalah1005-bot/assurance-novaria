@@ -1,0 +1,42 @@
+{
+  "realm": "indemnia",
+  "displayName": "Indemnia",
+  "enabled": true,
+  "sslRequired": "external",
+  "loginTheme": "indemnia",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+  "bruteForceProtected": true,
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "gestionnaire_sinistre", "description": "Collaborateur : instruction et indemnisation des sinistres" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "indemnia-web",
+      "name": "Indemnia, gestion des sinistres",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:4220/*", "http://localhost:4201/*", "http://indemnia.iard.localhost/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "b2000000-0000-4000-8000-000000000001",
+      "username": "nadia", "firstName": "Nadia", "lastName": "Benali", "email": "nadia.benali@example.com",
+      "enabled": true, "emailVerified": true, "realmRoles": ["gestionnaire_sinistre"],
+      "credentials": [{"type": "password", "userLabel": "Mot de passe : demo", "secretData": "{\"value\": \"wJEaCv3DUxHCaMExGkTx7MT+wZtqJ2tiI2F00zaB4+A=\", \"salt\": \"D4tKBa54Vvub/KqnNNXJ2g==\"}", "credentialData": "{\"hashIterations\": 600000, \"algorithm\": \"pbkdf2-sha256\"}"}]
+    }
+  ]
+}

@@ -31,6 +31,8 @@ spec:
             - { name: KONG_NGINX_PROXY_PROXY_BUFFERS, value: "8 16k" }
             - name: OIDC_EMETTEUR
               valueFrom: { configMapKeyRef: { name: iard-config, key: OIDC_EMETTEUR } }
+            - name: OIDC_EMETTEUR_INDEMNIA
+              valueFrom: { configMapKeyRef: { name: iard-config, key: OIDC_EMETTEUR_INDEMNIA } }
             - name: PASSERELLE_SECRET
               valueFrom: { secretKeyRef: { name: iard-secrets, key: PASSERELLE_SECRET } }
           volumeMounts:
@@ -68,6 +70,14 @@ metadata:
 spec:
   rules:
     - host: iard.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: kong, port: { number: 8000 } }
+    # Indemnia, application de gestion des sinistres
+    - host: indemnia.iard.localhost
       http:
         paths:
           - path: /

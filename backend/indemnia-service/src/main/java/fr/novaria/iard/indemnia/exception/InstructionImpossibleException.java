@@ -1,4 +1,4 @@
-package fr.novaria.iard.sinistre.exception;
+package fr.novaria.iard.indemnia.exception;
 
 import fr.novaria.iard.commun.exception.RegleMetierException;
 

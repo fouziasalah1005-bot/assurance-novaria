@@ -17,7 +17,7 @@ interface Suivi { contratsActifs: number; executions: Execution[] }
       @if (erreur()) { <p class="alerte" role="alert">{{ erreur() }}</p> }
       @if (message()) { <p class="alerte ok" role="status">{{ message() }}</p> }
       <div class="deux trois">
-        <form class="panneau pile" (ngSubmit)="lancer('generation?periode=' + periode)"><h2>Générer les quittances</h2><p class="petit doux">Crée une quittance et un appel de cotisation pour chaque échéance du mois. Relancer le même mois ne facture jamais deux fois.</p>
+        <form class="panneau pile" (ngSubmit)="lancer('generations?periode=' + periode)"><h2>Générer les quittances</h2><p class="petit doux">Crée une quittance et un appel de cotisation pour chaque échéance du mois. Relancer le même mois ne facture jamais deux fois.</p>
           <label class="champ">Mois à facturer<input type="month" name="periode" [(ngModel)]="periode" required /></label>
           <button class="bouton principal" [disabled]="occupe() || !periode">Lancer la génération</button></form>
         <form class="panneau pile" (ngSubmit)="charger()"><h2>Tester le volume</h2><p class="petit doux">Ajoute des contrats fictifs au quittancement. Un sur 1 000 a un IBAN incorrect : il est écarté (skip), sans bloquer le lot.</p>
@@ -29,7 +29,7 @@ interface Suivi { contratsActifs: number; executions: Execution[] }
             <tr><td>{{ e.traitement | libelle }}</td><td>{{ e.parametre }}</td><td>{{ e.debut | jour: true }}</td><td class="droite nombre">{{ duree(e) }}</td><td class="droite nombre">{{ e.lus | nombre }}</td><td class="droite nombre">{{ e.traitement === 'relancesImpayes' ? '–' : (e.creees | nombre) }}</td><td class="droite nombre">{{ e.traitement === 'relancesImpayes' ? '–' : (e.sansEcheance | nombre) }}</td><td class="droite nombre">{{ e.anomalies }}</td><td class="droite nombre">{{ e.nouveauxEssais }}</td><td class="droite nombre">{{ e.montant === null ? '–' : (e.montant | euros) }}</td><td><app-statut [code]="e.statut" />
               @if (e.reprise) { <small>Reprise après incident</small> }
               @if (e.cause) { <small>{{ e.cause }}</small> }
-              @if (e.reprenable) { <button class="bouton compact" [disabled]="occupe()" (click)="lancer(e.id + '/reprise')" [attr.aria-label]="'Reprendre le traitement ' + e.id">Reprendre</button> }</td></tr>
+              @if (e.reprenable) { <button class="bouton compact" [disabled]="occupe()" (click)="lancer(e.id + '/reprises')" [attr.aria-label]="'Reprendre le traitement ' + e.id">Reprendre</button> }</td></tr>
           }</tbody></table></div>
         @if (suivi() && !suivi()!.executions.length) { <p class="vide">Aucun traitement lancé pour le moment.</p> }
         <a routerLink="/quittances">Voir les quittances</a>
@@ -69,7 +69,7 @@ export class Traitements {
 
   charger(): Promise<void> {
     return this.executer(async () => {
-      const r = await this.api.envoyer<{ ajoutes: number }>(`quittances/traitements/portefeuille-charge?nombre=${this.nombre}`);
+      const r = await this.api.envoyer<{ ajoutes: number }>(`quittances/traitements/contrats-fictifs?nombre=${this.nombre}`);
       this.message.set(`${r.ajoutes} contrats fictifs ajoutés. Lancez maintenant la génération.`);
     });
   }

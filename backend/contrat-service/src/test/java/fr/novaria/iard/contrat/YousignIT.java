@@ -62,7 +62,7 @@ class YousignIT {
     @DisplayName("Seul un webhook authentique active le contrat, une seule fois")
     void parcoursComplet() throws Exception {
         // Given : un contrat créé, sans code de signature envoyé
-        String contratId = JsonPath.read(mvc.perform(post("/interne/contrats").with(claire())
+        String contratId = JsonPath.read(mvc.perform(post("/api/v1/contrats").with(role("claire", "assure,service"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"devisId":"%s","produit":"HABITATION","formule":"CONFORT","libelleFormule":"Confort",
                                  "garanties":["VOL"],"franchise":200,"fractionnement":"MENSUEL","objetAssure":"Appartement",
@@ -75,37 +75,37 @@ class YousignIT {
         when(yousign.telecharger("dem-1", "doc-1")).thenReturn("%PDF-signé".getBytes(StandardCharsets.UTF_8));
 
         // When / Then : le code à 6 chiffres ne permet pas de contourner Yousign
-        mvc.perform(post("/api/contrats/{id}/code-signature", contratId).with(claire()))
+        mvc.perform(post("/api/v1/contrats/{id}/codes-signature", contratId).with(claire()))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SIGNATURE_YOUSIGN"));
 
         // When / Then : lien de signature, pour la bonne assurée seulement
-        mvc.perform(post("/api/contrats/{id}/demande-signature", contratId).with(role("karim", "assure")))
+        mvc.perform(post("/api/v1/contrats/{id}/demandes-signature", contratId).with(role("karim", "assure")))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/contrats/{id}/demande-signature", contratId).with(claire()))
+        mvc.perform(post("/api/v1/contrats/{id}/demandes-signature", contratId).with(claire()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.lien").value("http://yousign/signer/1"));
 
         // When / Then : un webhook sans signature valable est refusé, et rien ne change
         String done = """
                 {"event_id":"e1","event_name":"signature_request.done","data":{"signature_request":{"id":"dem-1"}}}""";
         webhook(done, "sha256=00").andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/contrats/{id}", contratId).with(claire()))
+        mvc.perform(get("/api/v1/contrats/{id}", contratId).with(claire()))
                 .andExpect(jsonPath("$.statut").value("EN_ATTENTE_SIGNATURE"));
-        mvc.perform(get("/api/contrats/{id}/document-signe", contratId).with(claire())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/contrats/{id}/documents-signes", contratId).with(claire())).andExpect(status().isNotFound());
 
         // When : le vrai webhook, livré deux fois
         webhook(done, hmac(done)).andExpect(status().isNoContent());
         webhook(done, hmac(done)).andExpect(status().isNoContent());
 
         // Then
-        mvc.perform(get("/api/contrats/{id}", contratId).with(claire()))
+        mvc.perform(get("/api/v1/contrats/{id}", contratId).with(claire()))
                 .andExpect(jsonPath("$.statut").value("ACTIF")).andExpect(jsonPath("$.documentSigne").value(true));
         assertThat(outbox.count()).as("un seul CONTRAT_SOUSCRIT").isEqualTo(1);
-        mvc.perform(get("/api/contrats/{id}/document-signe", contratId).with(claire()))
+        mvc.perform(get("/api/v1/contrats/{id}/documents-signes", contratId).with(claire()))
                 .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF));
     }
 
     private ResultActions webhook(String corps, String signature) throws Exception {
-        return mvc.perform(post("/api/contrats/webhooks/yousign").contentType(MediaType.APPLICATION_JSON).content(corps)
+        return mvc.perform(post("/api/v1/contrats/webhooks/yousign").contentType(MediaType.APPLICATION_JSON).content(corps)
                 .header("X-Yousign-Signature-256", signature));
     }
 

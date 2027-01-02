@@ -1,0 +1,112 @@
+{
+  "type": "record",
+  "name": "EvenementDecision",
+  "namespace": "fr.novaria.iard.evenement",
+  "doc": "Décision prise dans Indemnia, l'application de gestion des sinistres",
+  "fields": [
+    {
+      "name": "id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Identifiant unique : permet aux consommateurs d'ignorer un doublon"
+    },
+    {
+      "name": "type",
+      "type": "string",
+      "doc": "Nature de l'évènement, par exemple DOSSIER_ACCEPTE"
+    },
+    {
+      "name": "cle",
+      "type": "string",
+      "doc": "Clé de partition : l'ordre est garanti pour un même dossier"
+    },
+    {
+      "name": "date",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-micros"
+      }
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Relie l'évènement à la requête d'origine"
+    },
+    {
+      "name": "donnees",
+      "type": {
+        "type": "record",
+        "name": "DonneesDecision",
+        "fields": [
+          {
+            "name": "sinistreId",
+            "type": {
+              "type": "string",
+              "logicalType": "uuid"
+            }
+          },
+          {
+            "name": "numero",
+            "type": "string"
+          },
+          {
+            "name": "statut",
+            "type": "string"
+          },
+          {
+            "name": "gestionnaire",
+            "type": "string"
+          },
+          {
+            "name": "commentaire",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null
+          },
+          {
+            "name": "montantExpertise",
+            "type": [
+              "null",
+              {
+                "type": "bytes",
+                "logicalType": "decimal",
+                "precision": 12,
+                "scale": 2
+              }
+            ],
+            "default": null
+          },
+          {
+            "name": "vetuste",
+            "type": [
+              "null",
+              "int"
+            ],
+            "default": null
+          },
+          {
+            "name": "montantIndemnise",
+            "type": [
+              "null",
+              {
+                "type": "bytes",
+                "logicalType": "decimal",
+                "precision": 12,
+                "scale": 2
+              }
+            ],
+            "default": null
+          }
+        ]
+      }
+    }
+  ]
+}

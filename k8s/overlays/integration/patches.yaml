@@ -9,7 +9,7 @@ metadata:
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [iard.localhost]
+    - hosts: [iard.localhost, indemnia.iard.localhost]
       secretName: iard-tls
 ---
 apiVersion: apps/v1

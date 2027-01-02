@@ -1,5 +1,6 @@
 package fr.novaria.iard.sinistre.mapper;
 
+import fr.novaria.iard.commun.dto.DeclarationSinistre;
 import fr.novaria.iard.commun.dto.SinistreEvenement;
 import fr.novaria.iard.sinistre.dto.AnalyseCouvertureDto;
 import fr.novaria.iard.sinistre.dto.DemandeDeclarationDto;
@@ -53,7 +54,7 @@ public class SinistreMapper {
 
     public SinistreDetailDto versDetailDto(Sinistre s) {
         return new SinistreDetailDto(versResumeDto(s), s.getContratId(), s.getLieu(), s.getDescription(),
-                s.getAnalyse(), s.getFranchise(), s.getMontantExpertise(), s.getVetuste(), s.getStatut().suivants(),
+                s.getAnalyse(), s.getFranchise(), s.getMontantExpertise(), s.getVetuste(),
                 s.getEtapes().stream().map(this::versEtapeDto).toList());
     }
 
@@ -65,10 +66,20 @@ public class SinistreMapper {
         return new IndicateurSinistreDto(r.getStatut(), r.getNombre(), r.getIndemnites());
     }
 
+    /** Dossier complet : Indemnia n'a pas besoin de rappeler Novaria pour l'instruire. */
+    public SinistreEvenement versDeclaration(Sinistre s) {
+        return versEvenement(s, "", new DeclarationSinistre(s.getDateSurvenance(), s.getDeclareLe(), s.getLieu(),
+                s.getDescription(), s.getMontantEstime(), s.getFranchise(), s.isHorsDelai(), s.getAnalyse()));
+    }
+
     public SinistreEvenement versEvenement(Sinistre s, String commentaire) {
+        return versEvenement(s, commentaire, null);
+    }
+
+    private static SinistreEvenement versEvenement(Sinistre s, String commentaire, DeclarationSinistre declaration) {
         return new SinistreEvenement(s.getId(), s.getNumero(), s.getNumeroContrat(), s.getAssureId(),
                 s.getNomAssure(), s.getType().getLibelle(), s.getStatut().name(), s.isGarantieAcquise(),
-                s.getMontantIndemnise(), commentaire);
+                s.getMontantIndemnise(), commentaire, declaration);
     }
 
     private EtapeSinistreDto versEtapeDto(EtapeSinistre e) {

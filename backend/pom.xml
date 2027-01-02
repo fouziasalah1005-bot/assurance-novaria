@@ -20,6 +20,7 @@
         <module>souscription-service</module>
         <module>contrat-service</module>
         <module>sinistre-service</module>
+        <module>indemnia-service</module>
         <module>quittance-service</module>
         <module>communication-service</module>
         <module>couverture</module>

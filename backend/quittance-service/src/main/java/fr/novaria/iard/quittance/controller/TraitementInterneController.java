@@ -18,12 +18,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Réservé aux CronJobs Kubernetes : Kong ne route que « /api ». N'importe quel pod peut répondre, et un appel répété
+ * Réservé aux CronJobs Kubernetes : Kong ne route pas « /api/v1/traitements ». N'importe quel pod peut répondre, et un appel répété
  * est sans danger : il renvoie le traitement déjà lancé, ou reprend celui qui a échoué.
  */
 @Hidden
 @RestController
-@RequestMapping("/interne/traitements")
+@RequestMapping("/api/v1/traitements")
 @PreAuthorize("hasRole('GESTIONNAIRE')")
 @RequiredArgsConstructor
 public class TraitementInterneController {
@@ -32,7 +32,7 @@ public class TraitementInterneController {
     private final SuiviTraitementService suivi;
 
     /** Sans période : le mois suivant. */
-    @PostMapping("/generation")
+    @PostMapping("/generations")
     @ResponseStatus(HttpStatus.ACCEPTED)
     EtatTraitementDto generer(@RequestParam(required = false) YearMonth periode) {
         return traitements.planifierGeneration(periode);

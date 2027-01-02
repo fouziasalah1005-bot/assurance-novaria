@@ -51,9 +51,9 @@ management:
         enabled: true
 springdoc:
   api-docs:
-    path: /api/${iard.api.chemin}/docs/openapi
+    path: /api/v1/${iard.api.chemin}/docs/openapi
   swagger-ui:
-    path: /api/${iard.api.chemin}/docs/ui
+    path: /api/v1/${iard.api.chemin}/docs/ui
   override-with-generic-response: false
 iard:
   demo: ${DEMO_DONNEES:true}

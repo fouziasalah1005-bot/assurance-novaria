@@ -14,23 +14,23 @@ interface Quittances { statut: string; nombre: number; montant: number }
   imports: [RouterLink, Statut, EurosPipe, JourPipe],
   template: `
     <div class="page">
-      <div class="entete"><div><h1>Pilotage</h1><p>État du portefeuille et dossiers qui attendent une décision.</p></div></div>
+      <div class="entete"><div><h1>Pilotage</h1><p>État du portefeuille : contrats, paiements et sinistres.</p></div></div>
       @if (erreur()) { <p class="alerte" role="alert">{{ erreur() }}</p> }
       <section class="indicateurs" aria-label="Indicateurs">
         <a routerLink="/contrats"><span>Contrats actifs</span><strong>{{ actifs().nombre }}</strong><small>{{ actifs().primes | euros }} de primes annuelles</small></a>
-        <a routerLink="/sinistres"><span>Sinistres ouverts</span><strong>{{ ouverts() }}</strong><small>dont {{ nombre('DECLARE') }} à prendre en charge</small></a>
+        <a routerLink="/sinistres"><span>Sinistres ouverts</span><strong>{{ ouverts() }}</strong><small>suivis dans Indemnia</small></a>
         <a routerLink="/quittances"><span>Impayés</span><strong>{{ impayes().montant | euros }}</strong><small>{{ impayes().nombre }} quittance(s) en recouvrement</small></a>
         <a routerLink="/sinistres"><span>Indemnités accordées</span><strong>{{ indemnites() | euros }}</strong><small>depuis l'ouverture</small></a>
       </section>
       <div class="deux">
-        <section class="panneau pile" aria-labelledby="t-traiter">
-          <h2 id="t-traiter">Sinistres à prendre en charge</h2>
-          @for (s of aTraiter(); track s.id) {
+        <section class="panneau pile" aria-labelledby="t-derniers">
+          <h2 id="t-derniers">Derniers sinistres déclarés</h2>
+          @for (s of derniers(); track s.id) {
             <a class="ligne" [routerLink]="['/sinistres', s.id]">
               <span><strong>{{ s.type }}, {{ s.nomAssure }}</strong><small>{{ s.numero }}, déclaré le {{ s.declareLe | jour }}</small></span>
               @if (s.garantieAcquise) { <span class="petit nombre">{{ s.montantEstime | euros }}</span> } @else { <span class="petit refus">Garantie non acquise</span> }
             </a>
-          } @empty { <p class="doux">Aucune déclaration en attente.</p> }
+          } @empty { <p class="doux">Aucune déclaration pour le moment.</p> }
         </section>
         <section class="panneau pile" aria-labelledby="t-repartition">
           <h2 id="t-repartition">Sinistres par statut</h2>
@@ -78,7 +78,7 @@ export class Pilotage {
   readonly contrats = signal<Contrats[]>([]);
   private readonly sinistres = signal<Sinistres[]>([]);
   private readonly quittances = signal<Quittances[]>([]);
-  readonly aTraiter = signal<Sinistre[]>([]);
+  readonly derniers = signal<Sinistre[]>([]);
 
   readonly actifs = computed(() => this.contrats().filter((c) => c.statut === 'ACTIF')
     .reduce((t, c) => ({ nombre: t.nombre + c.nombre, primes: t.primes + c.primes }), { nombre: 0, primes: 0 }));
@@ -98,7 +98,7 @@ export class Pilotage {
       this.api.lire<Contrats[]>('contrats/indicateurs').then((r) => this.contrats.set(r)),
       this.api.lire<Sinistres[]>('sinistres/indicateurs').then((r) => this.sinistres.set(r)),
       this.api.lire<Quittances[]>('quittances/indicateurs').then((r) => this.quittances.set(r)),
-      this.api.lire<Page<Sinistre>>('sinistres', { statut: 'DECLARE', taille: 6 }).then((r) => this.aTraiter.set(r.content)),
+      this.api.lire<Page<Sinistre>>('sinistres', { taille: 6 }).then((r) => this.derniers.set(r.content)),
     ];
     actions.forEach((a) => a.catch((e) => this.erreur.set(messageErreur(e))));
   }

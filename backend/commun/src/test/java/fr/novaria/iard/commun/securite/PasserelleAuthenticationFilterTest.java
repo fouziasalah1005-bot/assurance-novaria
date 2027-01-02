@@ -59,7 +59,7 @@ class PasserelleAuthenticationFilterTest {
 
     private Authentication filtrer(String secret, String id, String roles) throws Exception {
         SecurityContextHolder.clearContext();
-        MockHttpServletRequest requete = new MockHttpServletRequest("GET", "/api/contrats");
+        MockHttpServletRequest requete = new MockHttpServletRequest("GET", "/api/v1/contrats");
         if (secret != null) {
             requete.addHeader(PasserelleAuthenticationFilter.SECRET, secret);
         }

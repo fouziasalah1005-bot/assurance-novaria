@@ -139,7 +139,9 @@ services:
       JAVA_OPTS_KC_HEAP: -Xms128m -Xmx384m
     volumes:
       - ./infra/keycloak/realm-iard.json:/opt/keycloak/data/import/realm-iard.json:ro
+      - ./infra/keycloak/realm-indemnia.json:/opt/keycloak/data/import/realm-indemnia.json:ro
       - ./infra/keycloak/theme/iard:/opt/keycloak/themes/iard:ro
+      - ./infra/keycloak/theme/indemnia:/opt/keycloak/themes/indemnia:ro
     ports: ["127.0.0.1:8190:8080"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -178,7 +180,7 @@ services:
       CLE_API: ${YOUSIGN_CLE_API:-yousign-local}
       SECRET_WEBHOOK: ${YOUSIGN_SECRET_WEBHOOK:-webhook-local}
       # Comme le vrai, il n'atteint l'application que par sa seule entrée, Kong
-      URL_WEBHOOK: http://kong:8000/api/contrats/webhooks/yousign
+      URL_WEBHOOK: http://kong:8000/api/v1/contrats/webhooks/yousign
       URL_PUBLIQUE: http://localhost:8093
     volumes: ["donnees-yousign:/donnees"]
     ports: ["127.0.0.1:8093:8080"]
@@ -192,6 +194,19 @@ services:
     image: iard/sinistre-service
     build: { context: backend, dockerfile: sinistre-service/Dockerfile }
     environment: { <<: *environnement, PORT_SANTE: "8082" }
+
+  # Indemnia, application de gestion des sinistres : reliée à Novaria par Kafka uniquement
+  indemnia-service:
+    <<: *service
+    image: iard/indemnia-service
+    build: { context: backend, dockerfile: indemnia-service/Dockerfile }
+    environment: { <<: *environnement, PORT_SANTE: "8086" }
+
+  frontend-indemnia:
+    image: iard/frontend-indemnia
+    build: { context: frontend-indemnia }
+    restart: unless-stopped
+    environment: { OIDC_URL: http://localhost:4210/auth }
 
   quittance-service:
     <<: *service
@@ -219,10 +234,12 @@ services:
       KONG_DATABASE: "off"
       KONG_PLUGINS: bundled,keycloak-jwt
       OIDC_EMETTEUR: http://localhost:4210/auth/realms/iard
+      OIDC_EMETTEUR_INDEMNIA: http://localhost:4210/auth/realms/indemnia
       PASSERELLE_SECRET: ${PASSERELLE_SECRET:-passerelle-local}
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
-      KONG_PROXY_LISTEN: 0.0.0.0:8000
-      KONG_PORT_MAPS: "4210:8000"
+      # Une entrée par application : Novaria (4210) et Indemnia (4220)
+      KONG_PROXY_LISTEN: 0.0.0.0:8000, 0.0.0.0:8010
+      KONG_PORT_MAPS: "4210:8000,4220:8010"
       KONG_ADMIN_LISTEN: 0.0.0.0:8001
       KONG_ADMIN_GUI_LISTEN: 0.0.0.0:8002
       KONG_ADMIN_GUI_URL: http://localhost:8102
@@ -240,11 +257,13 @@ services:
       - ./infra/kong/plugins/keycloak-jwt:/usr/local/share/lua/5.1/kong/plugins/keycloak-jwt:ro
     ports:
       - "127.0.0.1:4210:8000"
+      - "127.0.0.1:4220:8010"
       # Administration, sur ce poste uniquement : API (8101) et interface Kong Manager (8102)
       - "127.0.0.1:8101:8001"
       - "127.0.0.1:8102:8002"
     depends_on:
       frontend: { condition: service_started }
+      frontend-indemnia: { condition: service_started }
       keycloak: { condition: service_healthy }
       souscription-service: { condition: service_healthy }
       contrat-service: { condition: service_healthy }
@@ -254,7 +273,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Consultation des brokers, topics, messages, schémas et consommateurs Kafka (lecture seule)
+  # Consultation et réglage de Kafka (rétention par exemple). Modification possible : accès limité à ce poste
   kafka-ui:
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     restart: unless-stopped
@@ -264,7 +283,7 @@ services:
       KAFKA_CLUSTERS_0_NAME: iard
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
-      KAFKA_CLUSTERS_0_READONLY: "true"
+      KAFKA_CLUSTERS_0_READONLY: "false"
       # Le titre des notifications contient le code de signature : il est masqué
       KAFKA_CLUSTERS_0_MASKING_0_TYPE: MASK
       KAFKA_CLUSTERS_0_MASKING_0_FIELDS_0: titre

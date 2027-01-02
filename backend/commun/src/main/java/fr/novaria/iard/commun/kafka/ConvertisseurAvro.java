@@ -88,7 +88,7 @@ public class ConvertisseurAvro {
             }
             case STRING -> valeur.asText();
             case BOOLEAN -> valeur.booleanValue();
-            case INT -> (int) LocalDate.parse(valeur.asText()).toEpochDay();
+            case INT -> estUneDate(type) ? (int) LocalDate.parse(valeur.asText()).toEpochDay() : valeur.intValue();
             case LONG -> ChronoUnit.MICROS.between(Instant.EPOCH, Instant.parse(valeur.asText()));
             case BYTES -> {
                 int decimales = ((LogicalTypes.Decimal) type.getLogicalType()).getScale();
@@ -117,12 +117,17 @@ public class ConvertisseurAvro {
                 yield liste;
             }
             case BOOLEAN -> json.booleanNode((Boolean) valeur);
-            case INT -> json.textNode(LocalDate.ofEpochDay((Integer) valeur).toString());
+            case INT -> estUneDate(type) ? json.textNode(LocalDate.ofEpochDay((Integer) valeur).toString())
+                    : json.numberNode((Integer) valeur);
             case LONG -> json.textNode(Instant.EPOCH.plus((Long) valeur, ChronoUnit.MICROS).toString());
             case BYTES -> json.numberNode(
                     DECIMAL.fromBytes((ByteBuffer) valeur, type, type.getLogicalType()));
             default -> json.textNode(valeur.toString());
         };
+    }
+
+    private static boolean estUneDate(Schema type) {
+        return type.getLogicalType() instanceof LogicalTypes.Date;
     }
 
     /** Un champ facultatif est une union [null, type] : on garde le type. */

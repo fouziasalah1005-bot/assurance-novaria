@@ -8,6 +8,6 @@ server:
 iard:
   base: communication
   api:
-    chemin: communication
+    chemin: notifications
     titre: API Communication
     description: Notifications, journal des évènements Kafka et chatbot.

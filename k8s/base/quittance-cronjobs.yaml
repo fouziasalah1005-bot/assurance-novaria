@@ -35,7 +35,7 @@ spec:
               # Même image que le service, pour son shell et wget : rien de plus à télécharger ni à maintenir
               image: iard/quittance-service
               imagePullPolicy: IfNotPresent
-              command: [sh, /scripts/lancer-traitement.sh, generation]
+              command: [sh, /scripts/lancer-traitement.sh, generations]
               env:
                 - name: PASSERELLE_SECRET
                   valueFrom: { secretKeyRef: { name: iard-secrets, key: PASSERELLE_SECRET } }

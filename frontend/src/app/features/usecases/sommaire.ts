@@ -8,7 +8,7 @@ export const SOMMAIRE: Record<Role, { id: string; titre: string }[]> = {
     { id: 'impayes', titre: 'Payer ses cotisations' }, { id: 'chatbot', titre: 'Poser une question' },
   ],
   gestionnaire: [
-    { id: 'pilotage', titre: 'Suivre le portefeuille' }, { id: 'instruction', titre: 'Instruire un sinistre' },
+    { id: 'pilotage', titre: 'Suivre le portefeuille' },
     { id: 'quittancement', titre: 'Générer les quittances' },
   ],
 };

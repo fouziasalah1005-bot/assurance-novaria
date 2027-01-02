@@ -10,15 +10,15 @@ export class ApiService {
 
   lire<T>(url: string, params: Parametres = {}): Promise<T> {
     const utiles = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== ''));
-    return firstValueFrom(this.http.get<T>(`/api/${url}`, { params: utiles }));
+    return firstValueFrom(this.http.get<T>(`/api/v1/${url}`, { params: utiles }));
   }
 
   telecharger(url: string): Promise<Blob> {
-    return firstValueFrom(this.http.get(`/api/${url}`, { responseType: 'blob' }));
+    return firstValueFrom(this.http.get(`/api/v1/${url}`, { responseType: 'blob' }));
   }
 
   envoyer<T>(url: string, corps: unknown = {}): Promise<T> {
-    return firstValueFrom(this.http.post<T>(`/api/${url}`, corps));
+    return firstValueFrom(this.http.post<T>(`/api/v1/${url}`, corps));
   }
 }
 

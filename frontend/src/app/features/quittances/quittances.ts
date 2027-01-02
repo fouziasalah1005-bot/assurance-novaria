@@ -68,7 +68,7 @@ export class Quittances {
     this.erreur.set('');
     this.message.set('');
     try {
-      const payee = await this.api.envoyer<Quittance>(`quittances/${q.id}/paiement`);
+      const payee = await this.api.envoyer<Quittance>(`quittances/${q.id}/paiements`);
       this.resultat.update((r) => r && { ...r, content: r.content.map((x) => (x.id === payee.id ? payee : x)) });
       this.message.set(`Paiement de la quittance ${q.numero} enregistré.${q.statut === 'GARANTIES_SUSPENDUES' ? ' Le contrat sera rétabli dans quelques secondes.' : ''}`);
     } catch (e) {

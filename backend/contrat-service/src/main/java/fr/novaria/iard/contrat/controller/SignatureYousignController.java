@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Signature Yousign", description = "Demande de signature, webhook et document signé")
 @RestController
-@RequestMapping("/api/contrats")
+@RequestMapping("/api/v1/contrats")
 @RequiredArgsConstructor
 public class SignatureYousignController {
 
@@ -33,13 +33,13 @@ public class SignatureYousignController {
             description = "Une demande encore valable est réutilisée : deux clics donnent le même lien.")
     @ApiResponse(responseCode = "503", description = "Yousign ne répond pas")
     @PreAuthorize("hasRole('ASSURE')")
-    @PostMapping("/{id}/demande-signature")
+    @PostMapping("/{id}/demandes-signature")
     LienSignatureDto demander(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.demander(id, utilisateur);
     }
 
     @Operation(summary = "Télécharger le contrat signé")
-    @GetMapping(value = "/{id}/document-signe", produces = MediaType.APPLICATION_PDF_VALUE)
+    @GetMapping(value = "/{id}/documents-signes", produces = MediaType.APPLICATION_PDF_VALUE)
     byte[] documentSigne(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.documentSigne(id, utilisateur);
     }

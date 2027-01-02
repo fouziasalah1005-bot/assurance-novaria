@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Évènements", description = "Journal des messages Kafka consommés")
 @RestController
-@RequestMapping("/api/communication/evenements")
+@RequestMapping("/api/v1/evenements")
 @PreAuthorize("hasRole('GESTIONNAIRE')")
 @RequiredArgsConstructor
 public class JournalController {

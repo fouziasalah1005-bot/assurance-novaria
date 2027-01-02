@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import fr.novaria.iard.commun.dto.ContratEvenement;
+import fr.novaria.iard.commun.dto.DecisionEvenement;
+import fr.novaria.iard.commun.dto.DeclarationSinistre;
 import fr.novaria.iard.commun.dto.DemandeNotification;
 import fr.novaria.iard.commun.dto.Evenement;
 import fr.novaria.iard.commun.dto.QuittanceEvenement;
@@ -55,7 +57,10 @@ class EvenementAvroTest {
                         "TOUS_RISQUES", "Clio", Set.of("VOL"), new BigDecimal("150.00"), "MENSUEL",
                         new BigDecimal("42.35"), JOUR, null, null, "ACTIF", null)),
                 Arguments.of(Topics.SINISTRES, new SinistreEvenement(ID, "SIN-1", "CTR-1", "claire", "Claire Martin",
-                        "BRIS_DE_GLACE", "DECLARE", true, null, "Pare-brise fissuré")),
+                        "BRIS_DE_GLACE", "DECLARE", true, null, "", new DeclarationSinistre(JOUR, JOUR.plusDays(1), "Lyon", "Pare-brise fissuré",
+                        new BigDecimal("640.00"), new BigDecimal("250.00"), false, "Garantie acquise"))),
+                Arguments.of(Topics.DECISIONS, new DecisionEvenement(ID, "SIN-1", "ACCEPTE", "Nadia Benali",
+                        "Facture conforme", new BigDecimal("640.00"), 10, new BigDecimal("326.00"))),
                 Arguments.of(Topics.QUITTANCES, new QuittanceEvenement(ID, "QUI-1", ID, "CTR-1", "karim",
                         "Karim Haddad", new BigDecimal("1234.50"), JOUR, "IMPAYEE", JOUR.plusDays(10))),
                 Arguments.of(Topics.NOTIFICATIONS, new DemandeNotification("claire", "Titre", "Message", null)));

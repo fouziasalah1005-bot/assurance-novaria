@@ -207,7 +207,7 @@ export class Simulateur {
     const demande = this.demande();
     if (!this.formules.length) this.formules = await this.api.lire<Formule[]>('souscriptions/formules');
     const offres = await Promise.all(this.formules.filter((x) => x.produit === demande.produit).map(async (formule) => ({
-      formule, tarif: await this.api.envoyer<Tarif>('souscriptions/tarification', corpsDemande({ ...demande, formule: formule.code })),
+      formule, tarif: await this.api.envoyer<Tarif>('souscriptions/tarifications', corpsDemande({ ...demande, formule: formule.code })),
     })));
     // Saisie modifiée pendant le calcul : ces prix ne correspondent plus
     if (demande === this.demande()) this.offres.set(offres);

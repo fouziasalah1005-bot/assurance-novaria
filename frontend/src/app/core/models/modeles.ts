@@ -50,7 +50,7 @@ export interface Sinistre {
 }
 export interface SinistreDetail {
   resume: Sinistre; contratId: string; lieu: string; description: string; analyse: string; franchise: number;
-  montantExpertise: number | null; vetuste: number | null; suivants: string[];
+  montantExpertise: number | null; vetuste: number | null;
   etapes: { statut: string; date: string; auteur: string; commentaire: string }[];
 }
 export interface Quittance {

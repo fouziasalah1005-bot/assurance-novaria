@@ -7,9 +7,14 @@ configMapGenerator:
   - name: postgres-bases
     files: [../../infra/postgres/creer-bases.sql]
   - name: keycloak-realm
-    files: [../../infra/keycloak/realm-iard.json]
+    files: [../../infra/keycloak/realm-iard.json, ../../infra/keycloak/realm-indemnia.json]
   - name: keycloak-theme
     files:
       - ../../infra/keycloak/theme/iard/login/theme.properties
       - ../../infra/keycloak/theme/iard/login/messages/messages_fr.properties
       - ../../infra/keycloak/theme/iard/login/resources/css/iard.css
+  - name: keycloak-theme-indemnia
+    files:
+      - ../../infra/keycloak/theme/indemnia/login/theme.properties
+      - ../../infra/keycloak/theme/indemnia/login/messages/messages_fr.properties
+      - ../../infra/keycloak/theme/indemnia/login/resources/css/indemnia.css

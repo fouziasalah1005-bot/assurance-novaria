@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-indemnia
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: frontend-indemnia }
+  template:
+    metadata:
+      labels: { app: frontend-indemnia }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend-indemnia
+          image: iard/frontend-indemnia
+          ports:
+            - containerPort: 8080
+          env:
+            - name: OIDC_URL
+              valueFrom: { configMapKeyRef: { name: iard-config, key: OIDC_URL } }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /index.html, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-indemnia
+spec:
+  selector: { app: frontend-indemnia }
+  ports:
+    - port: 8080

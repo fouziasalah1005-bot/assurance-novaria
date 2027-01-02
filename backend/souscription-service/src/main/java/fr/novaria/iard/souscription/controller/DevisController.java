@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Devis", description = "Enregistrement d'un tarif valable 30 jours")
 @RestController
-@RequestMapping("/api/devis")
+@RequestMapping("/api/v1/devis")
 @PreAuthorize("hasRole('ASSURE')")
 @RequiredArgsConstructor
 public class DevisController {

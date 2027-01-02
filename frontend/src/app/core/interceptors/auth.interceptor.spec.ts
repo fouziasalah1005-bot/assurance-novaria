@@ -19,10 +19,10 @@ describe("Intercepteur d'authentification", () => {
 
   it("ajoute le jeton aux appels vers l'API", async () => {
     const { http, serveur } = preparer(true);
-    http.get('/api/contrats').subscribe();
+    http.get('/api/v1/contrats').subscribe();
     await Promise.resolve();
     await Promise.resolve();
-    expect(serveur.expectOne('/api/contrats').request.headers.get('Authorization')).toBe('Bearer jeton-de-test');
+    expect(serveur.expectOne('/api/v1/contrats').request.headers.get('Authorization')).toBe('Bearer jeton-de-test');
   });
 
   it("n'envoie jamais le jeton ailleurs que vers l'API", () => {
@@ -33,7 +33,7 @@ describe("Intercepteur d'authentification", () => {
 
   it("laisse passer sans jeton l'appel d'un visiteur", () => {
     const { http, serveur } = preparer(false);
-    http.get('/api/devis/formules').subscribe();
-    expect(serveur.expectOne('/api/devis/formules').request.headers.has('Authorization')).toBe(false);
+    http.get('/api/v1/devis/formules').subscribe();
+    expect(serveur.expectOne('/api/v1/devis/formules').request.headers.has('Authorization')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 {
   "realm": "iard",
-  "displayName": "Assurance IARD",
+  "displayName": "Novaria",
   "enabled": true,
   "sslRequired": "external",
   "loginTheme": "iard",
@@ -28,7 +28,7 @@
   "clients": [
     {
       "clientId": "iard-web",
-      "name": "Espace assurance IARD",
+      "name": "Espace assurance Novaria",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,

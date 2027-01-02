@@ -266,7 +266,7 @@ class EvenementServiceTest {
 
     private MessageRecuDto sinistre(String type, boolean garantieAcquise, String commentaire) {
         return message(Topics.SINISTRES, type, new SinistreEvenement(ID, "SIN-2026-00001", "CTR-2026-00001", "claire",
-                "Claire Martin", "Vol", "DECLARE", garantieAcquise, new BigDecimal("750.50"), commentaire));
+                "Claire Martin", "Vol", "DECLARE", garantieAcquise, new BigDecimal("750.50"), commentaire, null));
     }
 
     private MessageRecuDto quittance(String type) {

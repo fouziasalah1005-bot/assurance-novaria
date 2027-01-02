@@ -1,7 +1,6 @@
 package fr.novaria.iard.sinistre.controller;
 
 import fr.novaria.iard.commun.securite.Utilisateur;
-import fr.novaria.iard.sinistre.dto.DemandeAvancementDto;
 import fr.novaria.iard.sinistre.dto.DemandeDeclarationDto;
 import fr.novaria.iard.sinistre.dto.IndicateurSinistreDto;
 import fr.novaria.iard.sinistre.dto.SinistreDetailDto;
@@ -29,9 +28,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Sinistres", description = "Déclaration par l'assuré, instruction par le gestionnaire")
+@Tag(name = "Sinistres", description = "Déclaration par l'assuré, suivi du dossier")
 @RestController
-@RequestMapping("/api/sinistres")
+@RequestMapping("/api/v1/sinistres")
 @RequiredArgsConstructor
 public class SinistreController {
 
@@ -44,7 +43,7 @@ public class SinistreController {
     }
 
     @Operation(summary = "Déclarer un sinistre",
-            description = "La couverture est analysée automatiquement puis un évènement Kafka est publié.")
+            description = "La couverture est analysée, puis le dossier part vers Indemnia par Kafka.")
     @ApiResponse(responseCode = "422", description = "Date future ou type incompatible avec le contrat")
     @PreAuthorize("hasRole('ASSURE')")
     @PostMapping
@@ -73,15 +72,5 @@ public class SinistreController {
     @GetMapping("/{id}")
     SinistreDetailDto consulter(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.consulter(id, utilisateur);
-    }
-
-    @Operation(summary = "Faire avancer l'instruction",
-            description = "Seules les transitions prévues par la machine à états sont acceptées.")
-    @ApiResponse(responseCode = "422", description = "Transition interdite ou garantie non acquise")
-    @PreAuthorize("hasRole('GESTIONNAIRE')")
-    @PostMapping("/{id}/avancement")
-    SinistreDetailDto avancer(@PathVariable UUID id, @Valid @RequestBody DemandeAvancementDto demande,
-                              @AuthenticationPrincipal Utilisateur utilisateur) {
-        return service.avancer(id, demande, utilisateur);
     }
 }

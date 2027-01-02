@@ -10,8 +10,8 @@
 #   (en parallèle après gitleaks) frontend → npm ci, tests, build de production, analyse SonarQube
 #   (en parallèle après gitleaks) manifestes → les fichiers Kubernetes se génèrent sans erreur
 #
-#   gitleaks ─┬─► dependances ─► tests-unitaires (x6) ─► tests-integration (x5) ─► sonar-backend
-#             ├─► frontend
+#   gitleaks ─┬─► dependances ─► tests-unitaires (x7) ─► tests-integration (x6) ─► sonar-backend
+#             ├─► frontend (x2 : Novaria et Indemnia)
 #             └─► manifestes
 #
 # SonarQube : renseigner la variable SONAR_HOST_URL et le secret SONAR_TOKEN dans le dépôt GitHub.
@@ -74,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [commun, souscription-service, contrat-service, sinistre-service, quittance-service, communication-service]
+        module: [commun, souscription-service, contrat-service, sinistre-service, indemnia-service, quittance-service, communication-service]
     defaults:
       run:
         working-directory: backend
@@ -118,7 +118,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [souscription-service, contrat-service, sinistre-service, quittance-service, communication-service]
+        module: [souscription-service, contrat-service, sinistre-service, indemnia-service, quittance-service, communication-service]
     defaults:
       run:
         working-directory: backend
@@ -215,12 +215,18 @@ jobs:
 
   # ---------- Frontend ----------
   frontend:
-    name: Frontend
+    name: ${{ matrix.nom }}
     needs: gitleaks
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: Frontend, dossier: frontend }
+          - { nom: Frontend Indemnia, dossier: frontend-indemnia }
     defaults:
       run:
-        working-directory: frontend
+        working-directory: ${{ matrix.dossier }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -230,7 +236,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: ${{ matrix.dossier }}/package-lock.json
 
       - name: Installation des dépendances
         run: npm ci
@@ -245,7 +251,7 @@ jobs:
         if: env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@v6
         with:
-          projectBaseDir: frontend
+          projectBaseDir: ${{ matrix.dossier }}
           args: -Dsonar.qualitygate.wait=true
 
       - name: SonarQube non configuré

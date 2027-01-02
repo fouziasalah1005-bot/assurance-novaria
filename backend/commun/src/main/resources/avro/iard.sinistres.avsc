@@ -107,6 +107,68 @@
               "string"
             ],
             "default": null
+          },
+          {
+            "name": "declaration",
+            "type": [
+              "null",
+              {
+                "type": "record",
+                "name": "DeclarationSinistre",
+                "doc": "Dossier complet, présent seulement dans SINISTRE_DECLARE",
+                "fields": [
+                  {
+                    "name": "dateSurvenance",
+                    "type": {
+                      "type": "int",
+                      "logicalType": "date"
+                    }
+                  },
+                  {
+                    "name": "declareLe",
+                    "type": {
+                      "type": "int",
+                      "logicalType": "date"
+                    }
+                  },
+                  {
+                    "name": "lieu",
+                    "type": "string"
+                  },
+                  {
+                    "name": "description",
+                    "type": "string"
+                  },
+                  {
+                    "name": "montantEstime",
+                    "type": {
+                      "type": "bytes",
+                      "logicalType": "decimal",
+                      "precision": 12,
+                      "scale": 2
+                    }
+                  },
+                  {
+                    "name": "franchise",
+                    "type": {
+                      "type": "bytes",
+                      "logicalType": "decimal",
+                      "precision": 12,
+                      "scale": 2
+                    }
+                  },
+                  {
+                    "name": "horsDelai",
+                    "type": "boolean"
+                  },
+                  {
+                    "name": "analyse",
+                    "type": "string"
+                  }
+                ]
+              }
+            ],
+            "default": null
           }
         ]
       }
