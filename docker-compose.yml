@@ -254,7 +254,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Consultation des brokers, topics, messages, schémas et consommateurs Kafka (lecture seule)
+  # Consultation et réglage de Kafka (rétention par exemple). Modification possible : accès limité à ce poste
   kafka-ui:
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     restart: unless-stopped
@@ -264,7 +264,7 @@ services:
       KAFKA_CLUSTERS_0_NAME: iard
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
-      KAFKA_CLUSTERS_0_READONLY: "true"
+      KAFKA_CLUSTERS_0_READONLY: "false"
       # Le titre des notifications contient le code de signature : il est masqué
       KAFKA_CLUSTERS_0_MASKING_0_TYPE: MASK
       KAFKA_CLUSTERS_0_MASKING_0_FIELDS_0: titre

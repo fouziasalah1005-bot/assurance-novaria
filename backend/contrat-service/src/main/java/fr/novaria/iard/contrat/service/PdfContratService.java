@@ -24,6 +24,12 @@ public class PdfContratService {
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final float MARGE = 60;
+    private static final float INTERLIGNE = 20;
+    private static final float DECALAGE_ASSUREUR = 270;
+
+    /** Signature préparée à l'avance : un simple texte, seul l'assuré signe avec Yousign. Le nom est fictif. */
+    private static final List<String> BLOC_ASSUREUR = List.of(
+            "Pour l'assureur :", "Hélène Marchand, directrice générale", "Signé électroniquement");
 
     public byte[] generer(Contrat c) {
         List<String> lignes = new ArrayList<>(List.of(
@@ -48,11 +54,16 @@ public class PdfContratService {
             document.addPage(page);
             try (var contenu = new PDPageContentStream(document, page)) {
                 contenu.beginText();
-                contenu.setLeading(20);
+                contenu.setLeading(INTERLIGNE);
                 contenu.newLineAtOffset(MARGE, PDRectangle.A4.getHeight() - MARGE - 20);
                 ecrire(contenu, new PDType1Font(FontName.HELVETICA_BOLD), 18, "Assurance IARD : conditions particulières");
                 contenu.newLine();
                 for (String ligne : lignes) {
+                    ecrire(contenu, new PDType1Font(FontName.HELVETICA), 11, ligne);
+                }
+                // On remonte d'une ligne : l'assureur est à droite, à la hauteur de « Signature de l'assuré »
+                contenu.newLineAtOffset(DECALAGE_ASSUREUR, INTERLIGNE);
+                for (String ligne : BLOC_ASSUREUR) {
                     ecrire(contenu, new PDType1Font(FontName.HELVETICA), 11, ligne);
                 }
                 contenu.endText();
