@@ -4,6 +4,7 @@ import fr.novaria.iard.commun.exception.MessageIllisibleException;
 import fr.novaria.iard.commun.kafka.Topics;
 import io.confluent.kafka.schemaregistry.client.rest.exceptions.RestClientException;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -25,6 +26,10 @@ import org.springframework.util.backoff.FixedBackOff;
 public class KafkaConfiguration {
 
     private static final int PARTITIONS = 3;
+    /** Un cycle complet de facturation : un service longtemps arrêté peut rattraper tout le mois. */
+    private static final Duration RETENTION_METIER = Duration.ofDays(30);
+    /** Une notification n'a plus d'intérêt au bout d'une semaine. */
+    private static final Duration RETENTION_NOTIFICATIONS = Duration.ofDays(7);
     private static final BackOff SANS_REPRISE = new FixedBackOff(0, 0);
     private static final BackOff JUSQU_AU_RETOUR_DU_REGISTRE = new FixedBackOff(5000, FixedBackOff.UNLIMITED_ATTEMPTS);
 
@@ -64,9 +69,11 @@ public class KafkaConfiguration {
                 cause instanceof RestClientException reponse ? reponse.getStatus() >= 500 : cause instanceof IOException);
     }
 
-    private static NewTopic topic(String nom, int repliques) {
+    static NewTopic topic(String nom, int repliques) {
+        Duration retention = nom.startsWith(Topics.NOTIFICATIONS) ? RETENTION_NOTIFICATIONS : RETENTION_METIER;
         return TopicBuilder.name(nom).partitions(PARTITIONS).replicas(repliques)
                 .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, String.valueOf(Math.max(1, repliques - 1)))
+                .config(TopicConfig.RETENTION_MS_CONFIG, String.valueOf(retention.toMillis()))
                 .build();
     }
 }
