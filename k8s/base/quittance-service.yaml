@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: quittance-service
 spec:
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels: { app: quittance-service }
   strategy:
@@ -58,7 +58,7 @@ metadata:
   name: quittance-service
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: quittance-service }
-  minReplicas: 2
+  minReplicas: 3
   maxReplicas: 5
   metrics:
     - type: Resource
