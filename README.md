@@ -139,7 +139,7 @@ Documentation Swagger : http://localhost:4210/api/contrats/docs/ui (remplacer `c
 
 | Outil | Adresse | Accès |
 |---|---|---|
-| Kafka UI, lecture seule : brokers, topics, messages, schémas | http://localhost:8091 | sans connexion |
+| Kafka UI : brokers, topics (dont la rétention), messages, schémas | http://localhost:8091 | sans connexion |
 | Schema Registry (API) | http://localhost:8092/subjects | sans connexion |
 | Kong Manager | http://localhost:8102 (API : http://localhost:8101) | sans connexion |
 | Keycloak, realm `iard` | http://localhost:8190/auth/admin/master/console/#/iard | `admin` / `admin` |
