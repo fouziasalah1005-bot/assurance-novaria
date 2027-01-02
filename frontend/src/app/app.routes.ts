@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { reserve, visiteur } from './core/guards/auth.guard';
 
-const titre = (t: string) => `${t} - Assurance IARD`;
+const titre = (t: string) => `${t} - Novaria`;
 
 export const routes: Routes = [
   { path: 'bienvenue', title: titre('Devis auto et habitation en ligne'), canActivate: [visiteur], loadComponent: () => import('./features/accueil/bienvenue').then((m) => m.Bienvenue) },

@@ -13,7 +13,7 @@ interface Bulle { moi: boolean; texte: string; action?: ReponseChatbot['action']
     @if (ouvert()) {
       <section class="boite" aria-label="Assistant" (keydown.escape)="ouvert.set(false)">
         <header>
-          <div><strong>Assistant Assurance IARD</strong><small>Réponses automatiques</small></div>
+          <div><strong>Assistant Novaria</strong><small>Réponses automatiques</small></div>
           <button (click)="ouvert.set(false)" aria-label="Fermer l'assistant">✕</button>
         </header>
         <div class="fil" #fil aria-live="polite">
@@ -80,7 +80,7 @@ export class Chatbot {
     this.ajouter({ moi: true, texte });
     this.attente.set(true);
     try {
-      const r = await this.api.envoyer<ReponseChatbot>('communication/chatbot', { question: texte });
+      const r = await this.api.envoyer<ReponseChatbot>('questions', { question: texte });
       this.ajouter({ moi: false, texte: r.texte, action: r.action, suggestions: r.suggestions });
     } catch (e) {
       this.ajouter({ moi: false, texte: messageErreur(e) });

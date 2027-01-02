@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Quittances", description = "Appels de cotisation et paiements")
 @RestController
-@RequestMapping("/api/quittances")
+@RequestMapping("/api/v1/quittances")
 @RequiredArgsConstructor
 public class QuittanceController {
 
@@ -46,7 +46,7 @@ public class QuittanceController {
     }
 
     @Operation(summary = "Payer une quittance (paiement simulé)")
-    @PostMapping("/{id}/paiement")
+    @PostMapping("/{id}/paiements")
     QuittanceDto payer(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.payer(id, utilisateur);
     }

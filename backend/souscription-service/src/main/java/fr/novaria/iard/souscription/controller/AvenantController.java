@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Avenants", description = "Modification d'un contrat en cours : formule, véhicule ou logement")
 @RestController
-@RequestMapping("/api/souscriptions/contrats/{contratId}")
+@RequestMapping("/api/v1/souscriptions/contrats/{contratId}")
 @PreAuthorize("hasRole('ASSURE')")
 @RequiredArgsConstructor
 public class AvenantController {
@@ -39,7 +39,7 @@ public class AvenantController {
     }
 
     @Operation(summary = "Calculer le prix après modification", description = "Rien n'est enregistré.")
-    @PostMapping("/avenants/simulation")
+    @PostMapping("/avenants/simulations")
     TarifDto simuler(@PathVariable UUID contratId, @Valid @RequestBody ModificationContratDto modification,
                      @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.simuler(contratId, modification, utilisateur);

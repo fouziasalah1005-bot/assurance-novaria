@@ -79,7 +79,7 @@ class ContratIT {
         assertThat(code.find()).isTrue();
 
         // When
-        mvc.perform(post("/api/contrats/{id}/signature", contratId).with(assure("claire"))
+        mvc.perform(post("/api/v1/contrats/{id}/signatures", contratId).with(assure("claire"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code.group(1) + "\"}"))
                 // Then
                 .andExpect(status().isOk())
@@ -96,23 +96,23 @@ class ContratIT {
                  "franchise":100,"objetAssure":"Maison","primeTtc":480.00,"montantEcheance":40.00}"""
                 .formatted(UUID.randomUUID());
         for (int envoi = 0; envoi < 2; envoi++) {
-            mvc.perform(post("/interne/contrats/{id}/avenants", contratId).with(assure("claire"))
+            mvc.perform(post("/api/v1/contrats/{id}/avenants", contratId).with(role("claire", "ASSURE,SERVICE"))
                             .contentType(MediaType.APPLICATION_JSON).content(avenant))
                     // Then
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.numero").value(org.hamcrest.Matchers.endsWith("-A1")));
         }
         assertThat(dernierMessage().getContenu()).contains("CONTRAT_MODIFIE");
-        mvc.perform(get("/api/contrats/{id}", contratId).with(assure("claire")))
+        mvc.perform(get("/api/v1/contrats/{id}", contratId).with(assure("claire")))
                 .andExpect(jsonPath("$.montantEcheance").value(40.00)).andExpect(jsonPath("$.garanties", hasSize(3)));
-        mvc.perform(get("/api/contrats/{id}/avenants", contratId).with(assure("claire")))
+        mvc.perform(get("/api/v1/contrats/{id}/avenants", contratId).with(assure("claire")))
                 .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].ancienneFormule").value("Confort"));
-        mvc.perform(get("/api/contrats/{id}/avenants", contratId).with(assure("karim"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/contrats/{id}/avenants", contratId).with(assure("karim"))).andExpect(status().isNotFound());
 
         // When / Then
         // Un autre assuré ne voit pas ce contrat ; un gestionnaire, si
-        mvc.perform(get("/api/contrats/{id}", contratId).with(assure("karim"))).andExpect(status().isNotFound());
-        mvc.perform(get("/api/contrats").with(assure("karim"))).andExpect(jsonPath("$.content", hasSize(0)));
-        mvc.perform(get("/api/contrats/{id}", contratId).with(role("sophie", "GESTIONNAIRE")))
+        mvc.perform(get("/api/v1/contrats/{id}", contratId).with(assure("karim"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/contrats").with(assure("karim"))).andExpect(jsonPath("$.content", hasSize(0)));
+        mvc.perform(get("/api/v1/contrats/{id}", contratId).with(role("sophie", "GESTIONNAIRE")))
                 .andExpect(status().isOk());
     }
 
@@ -120,15 +120,18 @@ class ContratIT {
     @DisplayName("Sécurité : 401 si l'appel ne vient pas de Kong, 403 si le rôle est insuffisant")
     void securite() throws Exception {
         // When / Then
-        mvc.perform(get("/api/contrats")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/interne/contrats").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(get("/api/v1/contrats")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/contrats").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
+        // Un assuré ne crée pas de contrat lui-même : seul souscription-service a le rôle « service »
+        mvc.perform(post("/api/v1/contrats").with(assure("claire")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
         // Identité inventée, envoyée directement au service
-        mvc.perform(get("/api/contrats").header(PasserelleAuthenticationFilter.ID, "sophie")
+        mvc.perform(get("/api/v1/contrats").header(PasserelleAuthenticationFilter.ID, "sophie")
                 .header(PasserelleAuthenticationFilter.ROLE, "gestionnaire")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/contrats").with(role("sans-role", ""))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/contrats/indicateurs").with(assure("claire"))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE"))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/contrats").with(role("sans-role", ""))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/contrats/indicateurs").with(assure("claire"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE"))).andExpect(status().isOk());
     }
 
     @Test
@@ -144,18 +147,18 @@ class ContratIT {
 
         // When / Then
         // La recherche ignore la casse et combine les filtres
-        mvc.perform(get("/api/contrats").param("texte", " CLIO ").param("produit", "AUTO")
+        mvc.perform(get("/api/v1/contrats").param("texte", " CLIO ").param("produit", "AUTO")
                         .param("statut", "EN_ATTENTE_SIGNATURE").with(role("sophie", "GESTIONNAIRE")))
                 .andExpect(jsonPath("$.content", hasSize(1))).andExpect(jsonPath("$.content[0].id").value(id.toString()));
-        mvc.perform(get("/api/contrats").param("texte", "clio").param("produit", "HABITATION")
+        mvc.perform(get("/api/v1/contrats").param("texte", "clio").param("produit", "HABITATION")
                 .with(role("sophie", "GESTIONNAIRE"))).andExpect(jsonPath("$.content", hasSize(0)));
-        mvc.perform(get("/api/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE")))
+        mvc.perform(get("/api/v1/contrats/indicateurs").with(role("sophie", "GESTIONNAIRE")))
                 .andExpect(jsonPath("$[?(@.produit == 'AUTO')].nombre").value(1));
 
         // When / Then : nouveau code, puis renonciation avant signature
-        mvc.perform(post("/api/contrats/{id}/code-signature", id).with(assure("claire"))).andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/contrats/{id}/codes-signature", id).with(assure("claire"))).andExpect(status().isAccepted());
         assertThat(dernierMessage().getContenu()).contains("CODE_SIGNATURE");
-        mvc.perform(post("/api/contrats/{id}/renonciation", id).with(assure("claire")))
+        mvc.perform(post("/api/v1/contrats/{id}/renonciations", id).with(assure("claire")))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RENONCIATION_IMPOSSIBLE"));
 
@@ -175,7 +178,7 @@ class ContratIT {
     }
 
     private String creer(String demande) throws Exception {
-        return mvc.perform(post("/interne/contrats").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/api/v1/contrats").with(role("claire", "ASSURE,SERVICE")).contentType(MediaType.APPLICATION_JSON)
                         .content(demande))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
     }

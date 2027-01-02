@@ -56,7 +56,7 @@ class ContratControllerTest {
         when(service.consulter(eq(ID), any())).thenReturn(contrat());
 
         // When
-        mvc.perform(en("claire", "assure", get("/api/contrats/{id}", ID)))
+        mvc.perform(en("claire", "assure", get("/api/v1/contrats/{id}", ID)))
                 // Then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.numero").value("CTR-1"))
@@ -73,7 +73,7 @@ class ContratControllerTest {
         when(service.consulter(eq(ID), any())).thenThrow(new RessourceIntrouvableException("Contrat", ID));
 
         // When
-        mvc.perform(en("claire", "assure", get("/api/contrats/{id}", ID)))
+        mvc.perform(en("claire", "assure", get("/api/v1/contrats/{id}", ID)))
                 // Then
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INTROUVABLE"));
@@ -87,7 +87,7 @@ class ContratControllerTest {
                 .thenThrow(new ActionContratImpossibleException("RESILIATION_IMPOSSIBLE", "Trop tôt"));
 
         // When
-        mvc.perform(en("claire", "assure", post("/api/contrats/{id}/resiliation", ID)))
+        mvc.perform(en("claire", "assure", post("/api/v1/contrats/{id}/resiliations", ID)))
                 // Then
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RESILIATION_IMPOSSIBLE"))
@@ -98,7 +98,7 @@ class ContratControllerTest {
     @DisplayName("Code de signature mal formé : 400, et le service n'est jamais appelé")
     void validation() throws Exception {
         // When : un code à 2 chiffres au lieu de 6
-        mvc.perform(en("claire", "assure", post("/api/contrats/{id}/signature", ID))
+        mvc.perform(en("claire", "assure", post("/api/v1/contrats/{id}/signatures", ID))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"12\"}"))
                 // Then
                 .andExpect(status().isBadRequest())
@@ -112,9 +112,9 @@ class ContratControllerTest {
     @DisplayName("Sans identité : 401. Avec un rôle insuffisant : 403")
     void securite() throws Exception {
         // When / Then
-        mvc.perform(get("/api/contrats/{id}", ID)).andExpect(status().isUnauthorized());
-        mvc.perform(en("claire", "assure", get("/api/contrats/indicateurs"))).andExpect(status().isForbidden());
-        mvc.perform(en("sophie", "gestionnaire", post("/api/contrats/{id}/renonciation", ID)))
+        mvc.perform(get("/api/v1/contrats/{id}", ID)).andExpect(status().isUnauthorized());
+        mvc.perform(en("claire", "assure", get("/api/v1/contrats/indicateurs"))).andExpect(status().isForbidden());
+        mvc.perform(en("sophie", "gestionnaire", post("/api/v1/contrats/{id}/renonciations", ID)))
                 .andExpect(status().isForbidden());
 
         // Then : le service n'est jamais appelé

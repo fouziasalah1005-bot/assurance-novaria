@@ -42,7 +42,7 @@ class TraitementInterneControllerTest {
         when(traitements.planifierGeneration(null)).thenReturn(new EtatTraitementDto(7, EtatTraitement.EN_COURS));
 
         // When
-        mvc.perform(en("gestionnaire", post("/interne/traitements/generation")))
+        mvc.perform(en("gestionnaire", post("/api/v1/traitements/generations")))
                 // Then
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.execution").value(7))
@@ -56,7 +56,7 @@ class TraitementInterneControllerTest {
         when(traitements.planifierGeneration(YearMonth.of(2027, 1))).thenThrow(TraitementImpossibleException.enCours());
 
         // When
-        mvc.perform(en("gestionnaire", post("/interne/traitements/generation").param("periode", "2027-01")))
+        mvc.perform(en("gestionnaire", post("/api/v1/traitements/generations").param("periode", "2027-01")))
                 // Then
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("TRAITEMENT_EN_COURS"));
@@ -69,7 +69,7 @@ class TraitementInterneControllerTest {
         when(suivi.etat(7)).thenReturn(new EtatTraitementDto(8, EtatTraitement.TERMINE));
 
         // When
-        mvc.perform(en("gestionnaire", get("/interne/traitements/7")))
+        mvc.perform(en("gestionnaire", get("/api/v1/traitements/7")))
                 // Then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.execution").value(8))
@@ -80,9 +80,9 @@ class TraitementInterneControllerTest {
     @DisplayName("Sans le secret : 401. Avec le rôle assuré : 403. Rien n'est lancé")
     void acces() throws Exception {
         // When / Then
-        mvc.perform(post("/interne/traitements/generation").header(PasserelleAuthenticationFilter.ID, "pirate")
+        mvc.perform(post("/api/v1/traitements/generations").header(PasserelleAuthenticationFilter.ID, "pirate")
                 .header(PasserelleAuthenticationFilter.ROLE, "gestionnaire")).andExpect(status().isUnauthorized());
-        mvc.perform(en("assure", post("/interne/traitements/generation"))).andExpect(status().isForbidden());
+        mvc.perform(en("assure", post("/api/v1/traitements/generations"))).andExpect(status().isForbidden());
 
         // Then
         verifyNoInteractions(traitements);

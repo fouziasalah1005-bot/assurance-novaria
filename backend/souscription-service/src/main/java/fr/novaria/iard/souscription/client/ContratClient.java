@@ -37,7 +37,7 @@ public class ContratClient {
 
     public ContratCreeDto creer(DemandeContratDto demande, Utilisateur assure) {
         try {
-            return http.post().uri("/interne/contrats")
+            return http.post().uri("/api/v1/contrats")
                     .contentType(MediaType.APPLICATION_JSON)
                     .headers(h -> identifier(h, assure))
                     .body(demande).retrieve().body(ContratCreeDto.class);
@@ -49,7 +49,7 @@ public class ContratClient {
 
     public AvenantCreeDto modifier(UUID contratId, DemandeAvenantDto demande, Utilisateur assure) {
         try {
-            return http.post().uri("/interne/contrats/{id}/avenants", contratId)
+            return http.post().uri("/api/v1/contrats/{id}/avenants", contratId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .headers(h -> identifier(h, assure))
                     .body(demande).retrieve().body(AvenantCreeDto.class);
@@ -67,7 +67,8 @@ public class ContratClient {
     private void identifier(HttpHeaders h, Utilisateur assure) {
         h.set(PasserelleAuthenticationFilter.SECRET, secret);
         h.set(PasserelleAuthenticationFilter.ID, assure.id());
-        h.set(PasserelleAuthenticationFilter.ROLE, "assure");
+        // Kong ne transmet jamais le rôle « service » : un navigateur ne peut pas créer de contrat directement
+        h.set(PasserelleAuthenticationFilter.ROLE, "assure,service");
         if (assure.nom() != null) {
             h.set(PasserelleAuthenticationFilter.NOM, URLEncoder.encode(assure.nom(), StandardCharsets.UTF_8));
         }

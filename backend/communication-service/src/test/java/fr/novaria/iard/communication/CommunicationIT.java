@@ -43,8 +43,8 @@ class CommunicationIT {
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
 
-    private static final String NOTIFICATIONS = "/api/communication/notifications";
-    private static final String JOURNAL = "/api/communication/evenements";
+    private static final String NOTIFICATIONS = "/api/v1/notifications";
+    private static final String JOURNAL = "/api/v1/evenements";
 
     @Autowired
     private MockMvc mvc;
@@ -60,7 +60,7 @@ class CommunicationIT {
     void sinistreDeclare() throws Exception {
         // Given
         MessageRecuDto message = message(Topics.SINISTRES, "SINISTRE_DECLARE", new SinistreEvenement(UUID.randomUUID(),
-                "SIN-2026-00077", "CTR-1", "claire", "Claire Martin", "Vol", "DECLARE", true, null, null));
+                "SIN-2026-00077", "CTR-1", "claire", "Claire Martin", "Vol", "DECLARE", true, null, null, null));
 
         // When : Kafka livre le message deux fois
         evenements.traiterSinistre(message);
@@ -76,7 +76,7 @@ class CommunicationIT {
 
         // When
         // Claire lit les siennes ; celles des gestionnaires restent non lues
-        mvc.perform(post(NOTIFICATIONS + "/lecture").with(assure("claire"))).andExpect(status().isNoContent());
+        mvc.perform(post(NOTIFICATIONS + "/lectures").with(assure("claire"))).andExpect(status().isNoContent());
 
         // Then
         mvc.perform(get(NOTIFICATIONS).with(assure("claire"))).andExpect(jsonPath("$[0].lue").value(true));
@@ -115,12 +115,12 @@ class CommunicationIT {
     void acces() throws Exception {
         // When / Then
         mvc.perform(get(NOTIFICATIONS)).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/communication/chatbot").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/questions").with(assure("claire")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"question\":\" \"}")).andExpect(status().isBadRequest());
     }
 
     private ResultActions demander(String question, RequestPostProcessor utilisateur) throws Exception {
-        return mvc.perform(post("/api/communication/chatbot").with(utilisateur).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/api/v1/questions").with(utilisateur).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"question\":\"" + question + "\"}")).andExpect(status().isOk());
     }
 

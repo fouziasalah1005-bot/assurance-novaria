@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Avenants", description = "Historique des modifications d'un contrat")
 @RestController
-@RequestMapping("/api/contrats/{contratId}/avenants")
+@RequestMapping("/api/v1/contrats/{contratId}/avenants")
 @RequiredArgsConstructor
 public class AvenantController {
 

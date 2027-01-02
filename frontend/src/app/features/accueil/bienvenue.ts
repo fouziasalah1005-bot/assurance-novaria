@@ -9,7 +9,7 @@ import { Simulateur } from '../souscription/simulateur';
   template: `
     <div class="haut">
       <div class="barre">
-        <p class="marque"><img src="favicon.svg" alt="" width="34" height="34" />Direct<span>&nbsp;Assurance</span></p>
+        <p class="marque"><img src="favicon.svg" alt="" width="34" height="34" />Novaria</p>
         <div class="rangee">
           <button class="bouton discret" (click)="entrer(compte())">Se connecter{{ nomCompte() }}</button>
           <button class="bouton" (click)="inscrire()">Créer un compte</button>
@@ -67,7 +67,7 @@ import { Simulateur } from '../souscription/simulateur';
         </div>
       </section>
     </div>
-    <footer>Application de démonstration, et non le site officiel de Direct Assurance : assurés, contrats et tarifs sont fictifs. N'y saisissez pas de vraies données personnelles.</footer>
+    <footer>Application de démonstration : assurés, contrats et tarifs sont fictifs. N'y saisissez pas de vraies données personnelles.</footer>
   `,
   styles: `
     .haut { background: var(--sapin-fonce); color: #fff; padding: 0 max(1.25rem, calc((100vw - 1180px) / 2)) clamp(1.6rem, 3vw, 2.4rem); }
@@ -109,7 +109,7 @@ export class Bienvenue {
   readonly comptes = [
     { id: 'claire', email: 'claire.martin@example.com', nom: 'Claire Martin', role: 'Assurée', detail: 'Deux contrats à jour, un sinistre en cours' },
     { id: 'karim', email: 'karim.haddad@example.com', nom: 'Karim Haddad', role: 'Assuré', detail: 'Jeune conducteur, une échéance impayée' },
-    { id: 'sophie', email: 'sophie.renard@example.com', nom: 'Sophie Renard', role: 'Gestionnaire', detail: 'Pilotage du portefeuille et des sinistres' },
+    { id: 'sophie', email: 'sophie.renard@example.com', nom: 'Sophie Renard', role: 'Gestionnaire', detail: 'Pilotage des contrats et des paiements' },
   ];
 
   readonly atouts = [

@@ -113,7 +113,7 @@ export class Avenants {
       return Promise.resolve();
     }
     return this.executer(async () => {
-      this.tarif.set(await this.api.envoyer<Tarif>(`souscriptions/contrats/${this.id()}/avenants/simulation`, this.modification()));
+      this.tarif.set(await this.api.envoyer<Tarif>(`souscriptions/contrats/${this.id()}/avenants/simulations`, this.modification()));
     });
   }
 

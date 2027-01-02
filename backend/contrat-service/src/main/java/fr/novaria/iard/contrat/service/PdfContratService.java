@@ -56,7 +56,7 @@ public class PdfContratService {
                 contenu.beginText();
                 contenu.setLeading(INTERLIGNE);
                 contenu.newLineAtOffset(MARGE, PDRectangle.A4.getHeight() - MARGE - 20);
-                ecrire(contenu, new PDType1Font(FontName.HELVETICA_BOLD), 18, "Assurance IARD : conditions particulières");
+                ecrire(contenu, new PDType1Font(FontName.HELVETICA_BOLD), 18, "Novaria : conditions particulières");
                 contenu.newLine();
                 for (String ligne : lignes) {
                     ecrire(contenu, new PDType1Font(FontName.HELVETICA), 11, ligne);

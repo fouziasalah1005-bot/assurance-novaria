@@ -326,20 +326,20 @@ export class Souscription {
 
   signerAvecYousign(): Promise<void> {
     return this.executer(async () => {
-      location.assign((await this.api.envoyer<{ lien: string }>(`contrats/${this.contrat()!.id}/demande-signature`)).lien);
+      location.assign((await this.api.envoyer<{ lien: string }>(`contrats/${this.contrat()!.id}/demandes-signature`)).lien);
     });
   }
 
   renvoyer(): Promise<void> {
     return this.executer(async () => {
-      await this.api.envoyer(`contrats/${this.contrat()!.id}/code-signature`);
+      await this.api.envoyer(`contrats/${this.contrat()!.id}/codes-signature`);
       this.attendreCode();
     });
   }
 
   signer(): Promise<void> {
     return this.executer(async () => {
-      this.contrat.set(await this.api.envoyer<Contrat>(`contrats/${this.contrat()!.id}/signature`, { code: this.code }));
+      this.contrat.set(await this.api.envoyer<Contrat>(`contrats/${this.contrat()!.id}/signatures`, { code: this.code }));
       this.etape.set(5);
     });
   }
@@ -355,7 +355,7 @@ export class Souscription {
     let tarif: Tarif | null = null;
     let refus = '';
     try {
-      tarif = await this.api.envoyer<Tarif>('souscriptions/tarification', corpsDemande(demande));
+      tarif = await this.api.envoyer<Tarif>('souscriptions/tarifications', corpsDemande(demande));
     } catch (e) {
       // 400 : saisie encore incomplète. 422 : refus de souscription à expliquer.
       const statut = (e as { status?: number }).status;

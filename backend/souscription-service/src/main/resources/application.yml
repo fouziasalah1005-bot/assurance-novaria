@@ -17,6 +17,6 @@ iard:
     description: Formules, tarification, devis et souscription.
   securite:
     # Simulation ouverte aux visiteurs : elle calcule un prix, sans rien enregistrer
-    chemins-publics: /api/souscriptions/formules, /api/souscriptions/tarification
+    chemins-publics: /api/v1/souscriptions/formules, /api/v1/souscriptions/tarifications
   contrat-service:
     url: ${CONTRAT_SERVICE_URL:http://localhost:8081}

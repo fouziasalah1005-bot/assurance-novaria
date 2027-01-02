@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Contrats", description = "Signature et vie du contrat")
 @RestController
-@RequestMapping("/api/contrats")
+@RequestMapping("/api/v1/contrats")
 @RequiredArgsConstructor
 public class ContratController {
 
@@ -61,7 +61,7 @@ public class ContratController {
 
     @Operation(summary = "Envoyer un nouveau code de signature")
     @PreAuthorize("hasRole('ASSURE')")
-    @PostMapping("/{id}/code-signature")
+    @PostMapping("/{id}/codes-signature")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void renvoyerCode(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         service.renvoyerCode(id, utilisateur);
@@ -70,7 +70,7 @@ public class ContratController {
     @Operation(summary = "Signer le contrat avec le code reçu")
     @ApiResponse(responseCode = "422", description = "Code incorrect ou expiré")
     @PreAuthorize("hasRole('ASSURE')")
-    @PostMapping("/{id}/signature")
+    @PostMapping("/{id}/signatures")
     ContratDto signer(@PathVariable UUID id, @Valid @RequestBody DemandeSignatureDto demande,
                       @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.signer(id, demande.code(), utilisateur);
@@ -78,14 +78,14 @@ public class ContratController {
 
     @Operation(summary = "Renoncer au contrat dans les 14 jours")
     @PreAuthorize("hasRole('ASSURE')")
-    @PostMapping("/{id}/renonciation")
+    @PostMapping("/{id}/renonciations")
     ContratDto renoncer(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.renoncer(id, utilisateur);
     }
 
     @Operation(summary = "Résilier un contrat",
             description = "Assuré : après un an, effet un mois plus tard. Gestionnaire : effet immédiat.")
-    @PostMapping("/{id}/resiliation")
+    @PostMapping("/{id}/resiliations")
     ContratDto resilier(@PathVariable UUID id, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.resilier(id, utilisateur);
     }

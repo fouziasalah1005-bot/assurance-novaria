@@ -17,7 +17,7 @@ import { SOMMAIRE } from './features/usecases/sommaire';
       @if (auth.connecte()) {
         @if (menu()) { <div class="voile" (click)="menu.set(false)"></div> }
         <aside id="menu" class="lateral" [class.ouvert]="menu()">
-          <a class="marque" routerLink="/"><img src="favicon.svg" alt="" width="32" height="32" />Assurance IARD</a>
+          <a class="marque" routerLink="/"><img src="favicon.svg" alt="" width="32" height="32" />Novaria</a>
           <nav aria-label="Navigation principale">
             @if (dansUseCases()) {
               <a routerLink="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Quitter les fiches</a>
@@ -42,7 +42,7 @@ import { SOMMAIRE } from './features/usecases/sommaire';
             <button #boutonMenu class="rond burger" (click)="basculerMenu()" [attr.aria-expanded]="menu()" aria-controls="menu" [attr.aria-label]="menu() ? 'Fermer le menu' : 'Ouvrir le menu'">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="menu() ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'" /></svg>
             </button>
-            <a class="marque" routerLink="/"><img src="favicon.svg" alt="" width="30" height="30" />Assurance IARD</a>
+            <a class="marque" routerLink="/"><img src="favicon.svg" alt="" width="30" height="30" />Novaria</a>
             <div class="actions" #actions>
               <button #boutonNotifications class="rond" (click)="basculer('notifications')" [attr.aria-expanded]="panneau() === 'notifications'" aria-controls="notifications"
                 [attr.aria-label]="'Notifications, ' + notifications.nonLues() + ' non lue(s)'">

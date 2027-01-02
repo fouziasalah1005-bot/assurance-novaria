@@ -21,26 +21,26 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Réservé à souscription-service. Kong ne route que « /api » : un navigateur ne peut pas atteindre cette adresse,
- * donc pas créer ou modifier un contrat en choisissant son prix.
+ * Réservé à souscription-service, qui appelle avec le rôle technique « service ». Kong ne transmet que les rôles des
+ * utilisateurs : un navigateur reçoit 403, et ne peut pas créer ou modifier un contrat en choisissant son prix.
  */
 @Hidden
 @RestController
-@RequestMapping("/interne/contrats")
+@RequestMapping("/api/v1/contrats")
 @RequiredArgsConstructor
 public class ContratInterneController {
 
     private final ContratService service;
     private final AvenantService avenants;
 
-    @PreAuthorize("hasRole('ASSURE')")
+    @PreAuthorize("hasRole('SERVICE')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ContratCreeDto creer(@RequestBody DemandeContratDto demande, @AuthenticationPrincipal Utilisateur utilisateur) {
         return service.creer(demande, utilisateur);
     }
 
-    @PreAuthorize("hasRole('ASSURE')")
+    @PreAuthorize("hasRole('SERVICE')")
     @PostMapping("/{id}/avenants")
     @ResponseStatus(HttpStatus.CREATED)
     AvenantCreeDto modifier(@PathVariable UUID id, @RequestBody DemandeAvenantDto demande,

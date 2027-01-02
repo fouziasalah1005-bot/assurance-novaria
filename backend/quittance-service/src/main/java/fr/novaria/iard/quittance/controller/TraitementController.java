@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Traitements", description = "Lancement et suivi des traitements Spring Batch")
 @RestController
-@RequestMapping("/api/quittances/traitements")
+@RequestMapping("/api/v1/quittances/traitements")
 @PreAuthorize("hasRole('GESTIONNAIRE')")
 @RequiredArgsConstructor
 public class TraitementController {
@@ -41,14 +41,14 @@ public class TraitementController {
     }
 
     @Operation(summary = "Générer les quittances d'un mois", description = "Rejouable sans double facturation.")
-    @PostMapping("/generation")
+    @PostMapping("/generations")
     @ResponseStatus(HttpStatus.ACCEPTED)
     LancementDto generer(@RequestParam YearMonth periode) {
         return traitements.genererQuittances(periode);
     }
 
     @Operation(summary = "Reprendre une exécution en échec", description = "Repart du dernier lot validé.")
-    @PostMapping("/{id}/reprise")
+    @PostMapping("/{id}/reprises")
     @ResponseStatus(HttpStatus.ACCEPTED)
     LancementDto reprendre(@PathVariable long id) {
         return traitements.reprendre(id);
@@ -63,7 +63,7 @@ public class TraitementController {
 
     @Operation(summary = "Ajouter des contrats fictifs pour tester le volume",
             description = "Un contrat sur 1 000 a volontairement un montant nul, pour montrer la gestion d'anomalie.")
-    @PostMapping("/portefeuille-charge")
+    @PostMapping("/contrats-fictifs")
     @ResponseStatus(HttpStatus.CREATED)
     AjoutContratsDto chargerPortefeuille(@RequestParam @Min(1) @Max(20_000) int nombre) {
         return contrats.ajouterContratsFictifs(nombre);
