@@ -43,6 +43,7 @@ Les autres échanges passent par Kafka : iard.contrats, iard.sinistres, iard.qui
 | Brokers | 3, en KRaft (sans ZooKeeper) | Un broker peut s'arrêter sans interruption |
 | Partitions | 3 par topic | Jusqu'à 3 instances d'un service lisent en parallèle. La clé (identifiant du dossier) garde l'ordre |
 | Copies | 3, dont 2 obligatoires (`min.insync.replicas=2`, `acks=all`) | Un message accepté survit à la perte d'un broker |
+| Rétention | 30 jours (7 jours pour les notifications) | Un service longtemps arrêté rattrape un cycle complet de facturation |
 | Format | Avro, un schéma par topic dans `backend/commun/src/main/resources/avro` | Un évènement hors contrat est refusé avant l'envoi |
 | Schema Registry | Compatibilité `BACKWARD` | Un schéma qui casserait les consommateurs est refusé |
 | Message illisible | Topic `.DLT` | La partition n'est jamais bloquée. Registre injoignable : le consommateur attend |
