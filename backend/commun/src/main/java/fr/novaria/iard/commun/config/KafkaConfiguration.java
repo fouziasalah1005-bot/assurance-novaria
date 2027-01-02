@@ -40,7 +40,7 @@ public class KafkaConfiguration {
     @Bean
     KafkaAdmin.NewTopics topics(@Value("${iard.kafka.repliques}") int repliques) {
         return new KafkaAdmin.NewTopics(
-                Stream.of(Topics.CONTRATS, Topics.SINISTRES, Topics.QUITTANCES, Topics.NOTIFICATIONS)
+                Stream.of(Topics.CONTRATS, Topics.SINISTRES, Topics.DECISIONS, Topics.QUITTANCES, Topics.NOTIFICATIONS)
                         .flatMap(nom -> Stream.of(nom, nom + ".DLT"))
                         .map(nom -> topic(nom, repliques))
                         .toArray(NewTopic[]::new));

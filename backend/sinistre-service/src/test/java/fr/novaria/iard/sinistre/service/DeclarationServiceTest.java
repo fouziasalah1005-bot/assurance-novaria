@@ -4,11 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.novaria.iard.commun.dto.ContratEvenement;
-import fr.novaria.iard.commun.exception.RegleMetierException;
 import fr.novaria.iard.sinistre.dto.DemandeDeclarationDto;
 import fr.novaria.iard.sinistre.entity.ContratProjete;
 import fr.novaria.iard.sinistre.entity.Sinistre;
-import fr.novaria.iard.sinistre.enums.StatutSinistre;
 import fr.novaria.iard.sinistre.enums.TypeSinistre;
 import fr.novaria.iard.sinistre.mapper.ContratProjeteMapper;
 import fr.novaria.iard.sinistre.mapper.SinistreMapper;
@@ -23,10 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-class InstructionServiceTest {
+class DeclarationServiceTest {
 
-    private static final InstructionService INSTRUCTION =
-            new InstructionService(new AnalyseCouvertureService(), new SinistreMapper());
+    private static final DeclarationService DECLARATIONS =
+            new DeclarationService(new AnalyseCouvertureService(), new SinistreMapper());
     private static final ContratProjeteMapper CONTRATS = new ContratProjeteMapper();
 
     private static final LocalDate EFFET = LocalDate.of(2026, 1, 1);
@@ -77,44 +75,6 @@ class InstructionServiceTest {
         assertThat(sinistre.getAnalyse().contains("suspendues")).isEqualTo(!garanti);
     }
 
-    @ParameterizedTest(name = "{0} € - {1} % - franchise {2} € = {3} €")
-    @CsvSource({"1000, 0, 250, 750.00", "1000, 20, 250, 550.00", "200, 0, 250, 0.00", "333.33, 10, 0, 300.00"})
-    @DisplayName("Indemnité = dommages - vétusté - franchise, jamais négative")
-    void indemnite(BigDecimal dommages, int vetuste, BigDecimal franchise, BigDecimal attendu) {
-        // When / Then
-        assertThat(InstructionService.indemnite(dommages, vetuste, franchise)).isEqualTo(attendu);
-    }
-
-    @Test
-    @DisplayName("L'instruction suit la machine à états")
-    void transitions() {
-        // Given
-        Sinistre sinistre = declarer(contrat(null, null), TypeSinistre.COLLISION, SURVENANCE);
-
-        // When / Then : les étapes interdites sont refusées, les autres passent
-        refuse(sinistre, StatutSinistre.INDEMNISE, "", null, "TRANSITION_INTERDITE");
-        avancer(sinistre, StatutSinistre.EN_INSTRUCTION, "", null);
-        refuse(sinistre, StatutSinistre.REFUSE, " ", null, "MOTIF_OBLIGATOIRE");
-        refuse(sinistre, StatutSinistre.ACCEPTE, "", null, "MONTANT_OBLIGATOIRE");
-        avancer(sinistre, StatutSinistre.ACCEPTE, "", new BigDecimal("1200"));
-        avancer(sinistre, StatutSinistre.INDEMNISE, "", null);
-
-        // Then
-        assertThat(sinistre.getMontantIndemnise()).isEqualByComparingTo("950");
-        assertThat(sinistre.getEtapes()).hasSize(4);
-    }
-
-    @Test
-    @DisplayName("Impossible d'accepter un sinistre non garanti")
-    void nonGaranti() {
-        // Given : un sinistre non couvert, en instruction
-        Sinistre sinistre = declarer(contrat(null, null), TypeSinistre.INCENDIE_VEHICULE, SURVENANCE);
-        avancer(sinistre, StatutSinistre.EN_INSTRUCTION, "", null);
-
-        // When / Then
-        refuse(sinistre, StatutSinistre.ACCEPTE, "", BigDecimal.TEN, "GARANTIE_NON_ACQUISE");
-    }
-
     @Test
     @DisplayName("Date future ou type d'un autre produit : déclaration rejetée")
     void rejets() {
@@ -128,17 +88,8 @@ class InstructionServiceTest {
                 .hasMessageContaining("ne correspond pas");
     }
 
-    private static void refuse(Sinistre s, StatutSinistre cible, String texte, BigDecimal montant, String code) {
-        assertThatThrownBy(() -> avancer(s, cible, texte, montant))
-                .isInstanceOfSatisfying(RegleMetierException.class, e -> assertThat(e.getCode()).isEqualTo(code));
-    }
-
-    private static void avancer(Sinistre s, StatutSinistre cible, String commentaire, BigDecimal montant) {
-        INSTRUCTION.avancer(s, cible, commentaire, montant, 0, "Sophie", Instant.now());
-    }
-
     private static Sinistre declarer(ContratProjete contrat, TypeSinistre type, LocalDate jour) {
-        return INSTRUCTION.ouvrir("SIN-TEST", contrat, new DemandeDeclarationDto(contrat.getId(), type, SURVENANCE, "Lyon",
+        return DECLARATIONS.ouvrir("SIN-TEST", contrat, new DemandeDeclarationDto(contrat.getId(), type, SURVENANCE, "Lyon",
                 "Description", BigDecimal.TEN), jour, Instant.now());
     }
 

@@ -27,7 +27,8 @@ class KafkaConfigurationTest {
     }
 
     @ParameterizedTest(name = "{0} : {1} jours")
-    @CsvSource({"iard.contrats, 30", "iard.quittances, 30", "iard.sinistres, 30", "iard.contrats.DLT, 30",
+    @CsvSource({"iard.contrats, 30", "iard.quittances, 30", "iard.sinistres, 30", "indemnia.decisions, 30",
+            "iard.contrats.DLT, 30",
             "iard.notifications, 7", "iard.notifications.DLT, 7"})
     @DisplayName("Les événements métier sont gardés 30 jours, les notifications 7 jours")
     void retentionSelonLeTopic(String nom, long jours) {

@@ -5,12 +5,15 @@ import static org.awaitility.Awaitility.await;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.novaria.iard.commun.dto.ContratEvenement;
+import fr.novaria.iard.commun.dto.DecisionEvenement;
 import fr.novaria.iard.commun.dto.Evenement;
 import fr.novaria.iard.commun.kafka.EvenementDeserializer;
 import fr.novaria.iard.commun.kafka.Topics;
 import fr.novaria.iard.commun.securite.Utilisateur;
 import fr.novaria.iard.sinistre.dto.DemandeDeclarationDto;
+import fr.novaria.iard.sinistre.dto.EtapeSinistreDto;
 import fr.novaria.iard.sinistre.dto.SinistreDetailDto;
+import fr.novaria.iard.sinistre.enums.StatutSinistre;
 import fr.novaria.iard.sinistre.enums.TypeSinistre;
 import fr.novaria.iard.sinistre.repository.ContratProjeteRepository;
 import fr.novaria.iard.sinistre.service.SinistreService;
@@ -110,6 +113,36 @@ class SinistreKafkaIT {
         assertThat(leJourMeme.franchise()).isEqualByComparingTo("300");
         assertThat(leLendemain.resume().garantieAcquise()).isTrue();
         assertThat(leLendemain.franchise()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    @DisplayName("Décisions reçues d'Indemnia : le dossier de l'assuré est à jour, un doublon ne change rien")
+    void decisionsDIndemnia() {
+        // Given : un sinistre déclaré
+        UUID contratId = UUID.randomUUID();
+        envoyer("CONTRAT_SOUSCRIT", contrat(contratId, null), Instant.now());
+        await().atMost(ATTENTE).until(() -> contrats.existsById(contratId));
+        UUID id = declarer(contratId, LocalDate.now()).resume().id();
+
+        // When : prise en charge reçue deux fois, puis acceptation
+        decision(id, "EN_INSTRUCTION", null);
+        decision(id, "EN_INSTRUCTION", null);
+        decision(id, "ACCEPTE", new BigDecimal("326.00"));
+
+        // Then
+        Utilisateur claire = new Utilisateur("claire", "Claire", "", false);
+        await().atMost(ATTENTE).until(() -> service.consulter(id, claire).resume().statut() == StatutSinistre.ACCEPTE);
+        SinistreDetailDto dossier = service.consulter(id, claire);
+        assertThat(dossier.resume().montantIndemnise()).isEqualByComparingTo("326.00");
+        assertThat(dossier.etapes()).extracting(EtapeSinistreDto::statut)
+                .containsExactly(StatutSinistre.DECLARE, StatutSinistre.EN_INSTRUCTION, StatutSinistre.ACCEPTE);
+        assertThat(dossier.etapes().getLast().auteur()).isEqualTo("Nadia Benali");
+    }
+
+    private void decision(UUID id, String statut, BigDecimal indemnite) {
+        kafka.send(Topics.DECISIONS, id.toString(), new Evenement(UUID.randomUUID(), "DOSSIER_" + statut, id.toString(),
+                Instant.now(), null, json.valueToTree(new DecisionEvenement(id, "SIN-IT", statut, "Nadia Benali", "",
+                        indemnite, null, indemnite))));
     }
 
     private void envoyer(String type, ContratEvenement contrat, Instant date) {
