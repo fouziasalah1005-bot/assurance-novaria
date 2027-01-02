@@ -35,6 +35,11 @@
         </dependency>
         <dependency>
             <groupId>fr.novaria.iard</groupId>
+            <artifactId>indemnia-service</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>fr.novaria.iard</groupId>
             <artifactId>quittance-service</artifactId>
             <version>${project.version}</version>
         </dependency>

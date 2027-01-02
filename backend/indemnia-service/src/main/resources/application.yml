@@ -1,0 +1,16 @@
+# Indemnia : application de gestion des sinistres, distincte de Novaria. Les deux ne se parlent que par Kafka.
+spring:
+  application:
+    name: indemnia-service
+  config:
+    import: classpath:commun.yml
+server:
+  port: 8086
+iard:
+  base: indemnia
+  api:
+    chemin: dossiers
+    titre: API Indemnia
+    description: Instruction, décision et indemnisation des sinistres déclarés dans Novaria.
+  securite:
+    roles: GESTIONNAIRE_SINISTRE
